@@ -831,6 +831,29 @@ html{-webkit-tap-highlight-color:transparent}
 .cmp-chart .mc+.mc{margin-top:14px;padding-top:14px}
 .cmp-chart .mc-h b{font-size:13px;color:var(--ink-2)}
 
+/* Réglage des tours rapides : bouton de la pastille, puis panneau avec la liste des tours à cocher */
+.cmp-list .x,.cmp-list .tune{flex:none;display:grid;place-items:center;width:26px;height:26px;margin:0;padding:0;border:0;border-radius:50%;background:none;color:var(--ink-3);cursor:pointer}
+.cmp-list .x{font-size:18px;line-height:1}
+.cmp-list .tune svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cmp-list .tune:hover{background:var(--soft);color:var(--ac)} .cmp-list .tune.on{color:var(--ac);background:var(--ac-soft)}
+.cmp-legend .lnk{font-size:inherit}
+.cmp-fast{margin-bottom:var(--gap);border-color:color-mix(in srgb,var(--ac) 35%,var(--line))}
+.cmp-fast .card-h{margin-bottom:12px}
+.fastlist{max-height:min(380px,50vh);margin:0 calc(var(--pad)*-1);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.fasttbl td,.fasttbl th{padding-top:8px;padding-bottom:8px}
+.fasttbl td:first-child,.fasttbl th:first-child{padding-left:var(--pad);padding-right:4px;width:44px}
+.fasttbl td:nth-child(2),.fasttbl th:nth-child(2){text-align:left}
+.fasttbl tbody tr{cursor:pointer} .fasttbl tbody tr.on{background:var(--ac-soft)}
+.fasttbl .fast-auto{margin-left:8px;font-size:11px;font-weight:500;color:var(--ink-3);letter-spacing:0}
+.fasttbl td.fbar{width:34%;min-width:90px;padding-right:var(--pad)}
+.fasttbl .fbar i{display:block;height:8px;border-radius:4px;background:color-mix(in srgb,var(--ac) 30%,transparent)}
+.fasttbl tr.on .fbar i{background:var(--ac)}
+.fast-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-top:14px}
+.fast-foot .hint{margin:0;font-weight:500;color:var(--ink-2)}
+.fast-foot .save{flex:1 1 160px;min-height:0}
+.fast-foot .actions{margin-left:auto;flex-wrap:wrap}
+.fast-foot .btn:disabled{opacity:.5}
+
 @media(max-width:900px){
   .cmp-map{min-height:0;height:clamp(260px,40vh,380px)}      /* seule dans sa rangée : plus de voisin dont épouser la hauteur */
 }

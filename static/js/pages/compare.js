@@ -8,7 +8,7 @@ const VARS = ["--ac", "--cmp-b", "--cmp-c", "--cmp-d", "--cmp-e"];      // une c
 const LETTERS = "ABCDE";
 const COLORS = () => VARS.map(css);
 
-let map, charts = [];
+let map, charts = [], ui = { ids: "", tab: "", avg: false };      // `ui` : onglet et interrupteur retenus quand la page est redessinée (après un réglage des tours rapides)
 export function destroy() { map?.remove(); map = null; charts.forEach(c => c.destroy()); charts = []; }
 
 const title = a => esc(a.name || typeLabel(a.type));
@@ -23,9 +23,13 @@ const fastLaps = a => (a.laps || []).filter(l => a.fast?.includes(l.n));
 const fastKmh = a => a.fast_pace_s > 0 ? 3600 / a.fast_pace_s : null;             // vitesse moyenne des tours rapides
 const CHEV = '<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>';
 
-/** Une séance en pastille : lettre (couleur de la séance), nom, date · distance · catégorie, et la croix pour la retirer. */
+const TUNE = '<svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>';
+
+/** Une séance en pastille : lettre (couleur de la séance), nom, date · distance · catégorie, le réglage des tours rapides (en couleur quand il a été fait
+ *  à la main) et la croix pour la retirer. */
 const pill = (a, i, removable) => `<li style="--c:var(${VARS[i]})"><span class="cmp-badge">${LETTERS[i]}</span>
   <div class="cmp-main"><a class="cmp-name" href="#/activity/${a.id}" title="${title(a)}">${title(a)}</a><span class="cmp-sub"><span>${dateFr(a.date)} · ${fr(a.distance_m / 1000, 1)} km</span>${chips(a)}</span></div>
+  ${removable && a.laps?.length ? `<button type="button" class="tune${a.fast_manual ? " on" : ""}" data-id="${a.id}" title="Ajuster les tours rapides${a.fast_manual ? " (réglés à la main)" : ""}" aria-label="Ajuster les tours rapides de la séance du ${dateFr(a.date)}">${TUNE}</button>` : ""}
   ${removable ? `<button type="button" class="x" data-id="${a.id}" title="Retirer cette séance" aria-label="Retirer la séance du ${dateFr(a.date)}">×</button>` : ""}</li>`;
 
 /** Lignes du tableau, par groupe : [titre, [[libellé, valeur(séance), format, sens favorable : -1 = plus petit c'est mieux, 1 = plus grand, 0 = neutre]]].
@@ -172,6 +176,7 @@ export async function render(el, idsParam) {
   const ids = [...new Set(idsParam.split("/").map(Number))].slice(0, MAX);
   const [S, acts] = await Promise.all([Promise.all(ids.map(id => api.activity(id))), api.activities()]);
   if (S.length === 1) return picker(el, S[0], acts);
+  if (ui.ids !== idsParam) ui = { ids: idsParam, tab: "", avg: false };
   const speed = isSpeed(S[0].type), C = COLORS();
   const hasMap = S.some(a => route(a.track).length > 1), bothTracks = S.every(a => a.track?.dist);
   const paceOf = s => !s || s < 0.5 ? null : speed ? s * 3.6 : Math.min(1000 / s, 900);
@@ -180,7 +185,8 @@ export async function render(el, idsParam) {
    *  `note(séance)` complète la légende, `avg` fait apparaître l'interrupteur « Afficher les moyennes ». */
   const views = [];
   if (S.some(hasFast)) views.push({ label: "Répétitions", avg: true,
-    note: a => hasFast(a) ? ` · moy. ${speed ? fr(fastKmh(a), 1) + " km/h" : mmss(a.fast_pace_s) + "/km"}` : " · pas de tours rapides",
+    note: a => hasFast(a) ? ` · moy. ${speed ? fr(fastKmh(a), 1) + " km/h" : mmss(a.fast_pace_s) + "/km"}${a.fast_manual ? " · réglé à la main" : ""}`
+      : ` · pas de tours rapides${a.laps?.length ? ` · <button type="button" class="lnk" data-tune="${a.id}">ajuster</button>` : ""}`,
     charts: [{ h: 250, title: speed ? "Vitesse par répétition" : "Allure par répétition", build: (c, avg) => fastChart(c, S, speed, avg) },
       ...(S.some(a => a.rests?.length) ? [{ h: 130, title: "Récupération entre répétitions", build: c => restChart(c, S) }] : [])] });
   if (bothTracks) views.push({ label: "Courbes", charts: [
@@ -198,6 +204,7 @@ export async function render(el, idsParam) {
     <header class="page cmp-head"><div><h1>Comparaison</h1></div>
       <div class="actions">${S.length < MAX ? `<select id="add" aria-label="Ajouter une séance"><option value="">+ Ajouter une séance (${S.length}/${MAX})</option>${options(S, acts)}</select>` : `<span class="sub">5 séances au maximum</span>`}</div>
       <ul class="cmp-list">${S.map((a, i) => pill(a, i, true)).join("")}</ul></header>
+    <section class="card cmp-fast" id="fastpanel" hidden></section>
     <div class="grid">
       <section class="card c${hasMap ? 7 : 12}"><header class="card-h"><div><h3>En chiffres</h3><p class="sub">${S.length === 2 ? "Écart = B moins A, en vert quand B est plus rapide" : "La meilleure valeur de chaque ligne est en vert"}</p></div></header><div class="scroll tblwrap">${table(S)}</div></section>
       ${hasMap ? `<section class="card flush cmp-map c5"><div id="map" class="map"></div><div class="cmp-key">${key}</div></section>` : ""}
@@ -218,21 +225,70 @@ export async function render(el, idsParam) {
     map.fitBounds(g.getBounds().pad(0.1));
   }
 
+  /** Réglage manuel des tours rapides d'une séance (quand la détection automatique en rate un) : la liste de ses tours, à cocher.
+   *  « Enregistrer » les envoie au serveur, qui recalcule allure, FC et récupérations ; la page est ensuite redessinée sur l'onglet Répétitions. */
+  const panel = el.querySelector("#fastpanel");
+  const closeEditor = () => { panel.hidden = true; panel.innerHTML = ""; };
+  const reload = async tab => { ui.tab = tab; destroy(); await render(el, idsParam); };
+  const edit = id => {
+    const k = S.findIndex(a => a.id === id), a = S[k], laps = a.laps || [], auto = new Set(a.fast_auto || []), bike = isSpeed(a.type), vmax = Math.max(0.1, ...laps.map(l => l.spd || 0));
+    const row = l => `<tr data-n="${l.n}"><td class="ck"><input type="checkbox" value="${l.n}" aria-label="Tour ${l.n}"${a.fast?.includes(l.n) ? " checked" : ""}></td>
+      <td>Tour ${l.n}${auto.has(l.n) ? '<small class="fast-auto">détecté</small>' : ""}</td>
+      <td>${l.dist >= 1000 ? fr(l.dist / 1000, 2) + " km" : Math.round(l.dist || 0) + " m"}</td><td>${ok(l.time) ? mmss(l.time) : "–"}</td>
+      <td>${l.spd > 0 ? (bike ? fr(l.spd * 3.6, 1) + " km/h" : mmss(1000 / l.spd) + "/km") : "–"}</td><td>${l.hr ? Math.round(l.hr) + " bpm" : "–"}</td>
+      <td class="fbar"><i style="width:${Math.round((l.spd || 0) / vmax * 100)}%"></i></td></tr>`;
+    panel.innerHTML = `<header class="card-h"><div><h3>Tours rapides · ${label(a, k)}</h3>
+        <p class="sub">Cochez les tours à compter comme répétitions ; laissez décochés l'échauffement, les récupérations et le retour au calme. Les barres montrent la vitesse de chaque tour.${a.fast_manual ? " Les tours sont réglés à la main." : ""}</p></div></header>
+      ${laps.length ? `<div class="scroll fastlist"><table class="stbl2 fasttbl"><thead><tr><th></th><th>Tour</th><th>Distance</th><th>Durée</th><th>${bike ? "Vitesse" : "Allure"}</th><th>FC</th><th></th></tr></thead><tbody>${laps.map(row).join("")}</tbody></table></div>` : `<p class="empty">Cette séance n'a pas de tours enregistrés.</p>`}
+      <div class="fast-foot"><span class="hint" id="fastcount"></span><span class="save err" id="fasterr"></span>
+        <div class="actions">${a.fast_manual ? '<button type="button" class="btn sm" data-act="auto">Revenir à la détection automatique</button>' : ""}<button type="button" class="btn sm" data-act="close">Annuler</button><button type="button" class="btn pri sm" data-act="save">Enregistrer</button></div></div>`;
+    const boxes = [...panel.querySelectorAll("input[type=checkbox]")], count = panel.querySelector("#fastcount"), err = panel.querySelector("#fasterr");
+    const sync = () => {
+      boxes.forEach(b => b.closest("tr").classList.toggle("on", b.checked));
+      const n = boxes.filter(b => b.checked).length;
+      count.textContent = n ? `${n} tour${n > 1 ? "s" : ""} rapide${n > 1 ? "s" : ""}` : "Aucun tour rapide";
+    };
+    boxes.forEach(b => { b.onchange = sync; });
+    panel.querySelector("tbody")?.addEventListener("click", e => { const b = e.target.closest("tr")?.querySelector("input"); if (b && e.target !== b) { b.checked = !b.checked; sync(); } });
+    panel.onclick = async e => {
+      const act = e.target.closest("[data-act]")?.dataset.act;
+      if (!act) return;
+      if (act === "close") return closeEditor();
+      const btns = [...panel.querySelectorAll("[data-act]")];
+      err.textContent = "";
+      btns.forEach(b => { b.disabled = true; });
+      try {
+        await (act === "save" ? api.setFast(a.id, boxes.filter(b => b.checked).map(b => +b.value)) : api.resetFast(a.id));
+        await reload("Répétitions");
+      } catch (x) {
+        err.textContent = /HTTP 400/.test(x.message) ? "Ces tours ne correspondent plus à la séance : rechargez la page." : "Enregistrement impossible, réessayez.";
+        btns.forEach(b => { b.disabled = false; });
+      }
+    };
+    sync();
+    panel.hidden = false;
+    panel.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  };
+  el.querySelectorAll(".cmp-list .tune").forEach(b => { b.onclick = () => edit(+b.dataset.id); });
+
   if (!views.length) return;
   const tabs = [...el.querySelectorAll(".seg button")], avgWrap = el.querySelector("#avgwrap"), avgBox = el.querySelector("#avg"), lg = el.querySelector("#lg"), stage = el.querySelector("#stage");
-  let cur = 0, showAvg = false;       // les moyennes sont masquées par défaut : l'interrupteur les affiche
+  let cur = 0;       // les moyennes sont masquées par défaut : l'interrupteur les affiche
   const show = i => {
     cur = i;
     const v = views[i];
+    ui.tab = v.label;
     charts.forEach(c => c.destroy()); charts = [];
     tabs.forEach((b, j) => b.classList.toggle("on", i === j));
     avgWrap.hidden = !v.avg;
     lg.innerHTML = S.map((a, k) => `<span><i style="--c:var(${VARS[k]})"></i>${label(a, k)}${v.note?.(a) || ""}</span>`).join("");
     stage.innerHTML = v.charts.map(c => `<div class="mc">${v.charts.length > 1 && c.title ? `<div class="mc-h"><b>${c.title}</b></div>` : ""}<div class="chart" style="--h:${c.h}px"><canvas></canvas></div></div>`).join("");
     const canvases = [...stage.querySelectorAll("canvas")];
-    charts = v.charts.map((c, k) => c.build(canvases[k], showAvg));
+    charts = v.charts.map((c, k) => c.build(canvases[k], ui.avg));
+    lg.querySelectorAll("[data-tune]").forEach(b => { b.onclick = () => edit(+b.dataset.tune); });
   };
   tabs.forEach((b, i) => { b.onclick = () => show(i); });
-  avgBox.onchange = () => { showAvg = avgBox.checked; show(cur); };
-  show(0);
+  avgBox.checked = ui.avg;
+  avgBox.onchange = () => { ui.avg = avgBox.checked; show(cur); };
+  show(Math.max(0, views.findIndex(v => v.label === ui.tab)));
 }

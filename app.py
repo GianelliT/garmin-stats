@@ -54,15 +54,60 @@ def init_db():
         ensure_places(c)
         ensure_fitness(c)
         ensure_meta(c)
+        ensure_fast(c)
         migrate_legacy(c)
+
+
+# ── Tours rapides corrigés à la main ─────────────────────────────────────────────────────────────────────────────────────────────
+# La détection automatique (series.split_efforts) peut rater un tour. Une correction manuelle est la liste exacte des numéros de tours
+# rapides d'une activité ; elle remplace la détection (une liste vide = « aucun tour rapide »). Supprimer la correction rétablit l'auto.
+def ensure_fast(c):
+    c.execute("CREATE TABLE IF NOT EXISTS activity_fast (activity_id INTEGER PRIMARY KEY, laps TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+
+
+def fast_overrides():
+    """{activité: [numéros de tours]} pour toutes les activités corrigées à la main."""
+    return {r["activity_id"]: json.loads(r["laps"]) for r in q("SELECT activity_id, laps FROM activity_fast")}
+
+
+def fast_for(laps, detect, manual):
+    """Tours rapides d'une activité : la correction manuelle si elle existe (limitée aux tours qui existent encore, au cas où les tours
+    auraient été recalculés), sinon la détection automatique quand elle s'applique."""
+    if manual is not None:
+        have = {l.get("n") for l in laps}
+        return [n for n in manual if n in have]
+    return series.split_efforts(laps) if detect else []
+
+
+def laps_and_detect(aid):
+    """Tours d'une activité, et si la détection automatique s'y applique : séances et courses pas encore classées, jamais un footing,
+    une course ou un trail déclarés comme tels."""
+    rows = q("SELECT a.type, m.category, t.laps FROM activities a LEFT JOIN activity_meta m ON m.activity_id = a.activity_id "
+             "LEFT JOIN tracks t ON t.activity_id = a.activity_id WHERE a.activity_id = ?", (aid,))
+    if not rows:
+        abort(404)
+    r = rows[0]
+    return json.loads(r["laps"] or "[]"), r["category"] == "seance" or (not r["category"] and family(r["type"]) == "run")
+
+
+def fast_payload(aid, laps, detect):
+    """Tours rapides d'une activité et tout ce qui en découle (allure et FC moyennes, récupérations), avec de quoi afficher le réglage :
+    ce que la détection automatique trouve (`fast_auto`) et si une correction manuelle est en place (`fast_manual`)."""
+    r = q("SELECT laps FROM activity_fast WHERE activity_id = ?", (aid,))
+    manual = json.loads(r[0]["laps"]) if r else None
+    fast = fast_for(laps, detect, manual)
+    pace, hr = series.effort_summary(laps, fast) if fast else (None, None)
+    rests, rest_avg = series.effort_rests(laps, fast)
+    return {"fast": fast, "fast_auto": series.split_efforts(laps) if detect else [], "fast_manual": manual is not None,
+            "fast_pace_s": pace, "fast_hr": hr, "rests": rests, "rest_avg_s": rest_avg}
 
 
 def fast_km_by_activity():
     """{activité: km parcourus dans les tours rapides} pour les séances : sans l'échauffement, les récupérations ni le retour au calme."""
-    out = {}
+    out, over = {}, fast_overrides()
     for r in q("SELECT t.activity_id AS id, t.laps FROM tracks t JOIN activity_meta m ON m.activity_id = t.activity_id WHERE m.category = 'seance'"):
         laps = json.loads(r["laps"] or "[]")
-        fast = set(series.split_efforts(laps))
+        fast = set(fast_for(laps, True, over.get(r["id"])))
         out[r["id"]] = sum(l.get("dist") or 0 for l in laps if l.get("n") in fast) / 1000
     return out
 
@@ -327,11 +372,11 @@ def serie(category, sub=None):
                 FROM activity_meta m JOIN activities a ON a.activity_id = m.activity_id LEFT JOIN tracks t ON t.activity_id = a.activity_id
                 WHERE m.category = ? AND (? IS NULL OR EXISTS (SELECT 1 FROM activity_subs s WHERE s.activity_id = m.activity_id AND s.sub = ?))
                 ORDER BY a.start_local""", (category, sub, sub))
-    subs_of = subs_by_activity()
+    subs_of, over = subs_by_activity(), fast_overrides()
     mode = MODES[category]
     for r in rows:
         laps, splits = json.loads(r.pop("laps") or "[]"), json.loads(r.pop("splits") or "[]")
-        fast = series.split_efforts(laps) if mode == "laps" else []
+        fast = fast_for(laps, True, over.get(r["id"])) if mode == "laps" else []
         pace, hr = series.effort_summary(laps, fast) if fast else (None, None)
         r.update(family=family(r["type"]), subtags=subs_of.get(r["id"], []), fast=fast, fast_pace_s=pace, fast_hr=hr,
                  laps=[{k: l.get(k) for k in ("n", "dist", "time", "spd", "hr")} for l in laps] if mode == "laps" else [],
@@ -467,13 +512,39 @@ def activity(aid):
     a["laps"] = json.loads(t[0]["laps"] or "[]") if t else []
     # tours rapides (répétitions), allure/FC moyennes sur ces tours et récups entre répétitions : pour la comparaison des séances.
     # Détectés pour les séances et pour les courses pas encore classées ; jamais pour un footing, une course ou un trail déclarés comme tels.
+    # Une correction manuelle (voir plus haut) remplace la détection automatique.
     cat = a.get("category")
     detect = cat == "seance" or (not cat and family(a["type"]) == "run")
-    a["fast"] = series.split_efforts(a["laps"]) if detect else []
-    a["fast_pace_s"], a["fast_hr"] = series.effort_summary(a["laps"], a["fast"]) if a["fast"] else (None, None)
-    a["rests"], a["rest_avg_s"] = series.effort_rests(a["laps"], a["fast"])
+    a.update(fast_payload(aid, a["laps"], detect))
     a["suggest"] = suggest.suggest_for(a["type"], a["laps"]) if not a.get("category") and family(a["type"]) == "run" else None
     return jsonify(a)
+
+
+@app.put("/api/activity/<int:aid>/fast")
+def set_fast(aid):
+    """Corrige à la main les tours rapides d'une activité : {laps: [numéros de tours]}. Une liste vide veut dire « aucun tour rapide ».
+    Renvoie les tours rapides et leurs moyennes recalculés (même forme que dans /api/activity/<id>)."""
+    wanted = (request.get_json(silent=True) or {}).get("laps")
+    if not isinstance(wanted, list) or not all(isinstance(n, int) and not isinstance(n, bool) for n in wanted):
+        abort(400)
+    laps, detect = laps_and_detect(aid)    # 404 si l'activité n'existe pas
+    if not set(wanted) <= {l.get("n") for l in laps}:
+        abort(400)                          # un numéro qui n'est pas un tour de cette activité
+    with closing(sqlite3.connect(DB_PATH)) as c, c:
+        c.execute("INSERT INTO activity_fast (activity_id, laps) VALUES (?, ?) "
+                  "ON CONFLICT(activity_id) DO UPDATE SET laps = excluded.laps, updated_at = CURRENT_TIMESTAMP", (aid, json.dumps(sorted(set(wanted)))))
+    _cache.clear()                          # le cache des statistiques contient les km des tours rapides
+    return jsonify(fast_payload(aid, laps, detect))
+
+
+@app.delete("/api/activity/<int:aid>/fast")
+def reset_fast(aid):
+    """Annule la correction manuelle : les tours rapides redeviennent ceux de la détection automatique."""
+    laps, detect = laps_and_detect(aid)
+    with closing(sqlite3.connect(DB_PATH)) as c, c:
+        c.execute("DELETE FROM activity_fast WHERE activity_id = ?", (aid,))
+    _cache.clear()
+    return jsonify(fast_payload(aid, laps, detect))
 
 
 @app.post("/api/stats/<name>")
