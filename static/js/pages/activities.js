@@ -114,6 +114,11 @@ export async function render(el) {
   };
   more.onclick = drawMore;
   const read = filterBar(el.querySelector("#f"), acts, apply);
+  if (matchMedia("(max-width:760px)").matches) {   // le tri rejoint le panneau des filtres
+    const lab = document.createElement("label");
+    lab.append("Trier", el.querySelector("#sort"));
+    el.querySelector(".advgrid").prepend(lab);
+  }
   sort.onchange = () => apply(read());
   apply(read());
 }

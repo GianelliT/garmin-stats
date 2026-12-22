@@ -201,7 +201,7 @@ export async function render(el, cat, subParam) {
   // tableau triable + sélection de 2 à 5 séances à comparer
   const hhmm = s => s.start_local.slice(11, 16);
   const COLS = [
-    { k: "date", l: "Date", v: s => s.start_local, f: s => `${dateFr(s.date)}<span class="muted"> · ${hhmm(s)}</span>` },
+    { k: "date", l: "Date", v: s => s.start_local, f: s => `<a href="#/activity/${s.id}">${dateFr(s.date)}</a><span class="muted"> · ${hhmm(s)}</span>` },
     { k: "name", l: "Séance", v: s => s.name.toLowerCase(), f: s => `<a class="lnk-strong" href="#/activity/${s.id}">${esc(s.name)}</a>` },
     ...(WITH_SUB.includes(cat) ? [{ k: "sub", l: "Précisions", v: s => s.subtags.join(" "), f: s => s.subtags.length ? s.subtags.map(t => `<span class="chip sm">${esc(t)}</span>`).join("") : '<span class="muted">–</span>' }] : []),
     { k: "dist", l: "Distance", v: s => s.distance_m, f: s => `${fr(s.distance_m / 1000, 2)} km` },
@@ -227,7 +227,7 @@ export async function render(el, cat, subParam) {
     const rows = [...S].sort((p, q) => { const a = key(p), b = key(q); return a == null ? 1 : b == null ? -1 : (a < b ? -1 : a > b ? 1 : 0) * sort.dir; });
     el.querySelector("#tbl").innerHTML = `<div class="scroll"><table class="stbl"><thead><tr><th class="ck"></th>${COLS.map(c => `<th data-k="${c.k}" class="${c.k === sort.k ? "sorted" : ""}" aria-sort="${c.k === sort.k ? (sort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button">${c.l}<i>${c.k === sort.k ? (sort.dir > 0 ? "▲" : "▼") : ""}</i></button></th>`).join("")}</tr></thead>
       <tbody>${rows.map(s => `<tr class="${sel.includes(s.id) ? "sel" : ""}"><td class="ck"><input type="checkbox" data-id="${s.id}" ${sel.includes(s.id) ? "checked" : ""} aria-label="Sélectionner la séance du ${dateFr(s.date)}"></td>
-        ${COLS.map(c => `<td>${c.f(s)}${c.best && best === s ? '<span class="pill-rec">Record</span>' : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+        ${COLS.map(c => `<td data-c="${c.k}">${c.f(s)}${c.best && best === s ? '<span class="pill-rec">Record</span>' : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     el.querySelectorAll("#tbl th[data-k] button").forEach(b => { b.onclick = () => { const k = b.parentElement.dataset.k; sort = { k, dir: sort.k === k ? -sort.dir : (k === "date" || k === "name" || k === "note" ? -1 : 1) }; drawTable(); }; });
     el.querySelectorAll("#tbl input[type=checkbox]").forEach(c => { c.onchange = () => {
       const id = +c.dataset.id;

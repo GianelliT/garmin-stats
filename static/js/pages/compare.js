@@ -123,11 +123,11 @@ function bars(canvas, S, valuesOf, what, speedMode, avgOf) {
 }
 const splitsChart = (canvas, S, speed) => bars(canvas, S, a => a.splits.map(s => s.s > 0 ? 3600 / s.s : null), "Kilomètre", speed);
 /** Allure (ou vitesse) de chaque répétition ; avec `withAvg`, l'allure moyenne des tours rapides de chaque séance en pointillés. */
-const fastChart = (canvas, S, speed, withAvg) => bars(canvas, S, a => fastLaps(a).map(l => l.spd > 0 ? l.spd * 3.6 : null), "Répétition", speed, withAvg ? fastKmh : null);
+export const fastChart = (canvas, S, speed, withAvg) => bars(canvas, S, a => fastLaps(a).map(l => l.spd > 0 ? l.spd * 3.6 : null), "Répétition", speed, withAvg ? fastKmh : null);
 
 /** Récupération entre deux répétitions consécutives (valeurs déjà arrondies à 5 s par le serveur). La durée est écrite au-dessus de chaque barre
  *  tant qu'il reste assez de place entre deux barres voisines ; sinon, elle est dans l'infobulle. */
-function restChart(canvas, S) {
+export function restChart(canvas, S) {
   const C = COLORS(), k = S.length, sets = S.map(a => a.rests || []), n = Math.max(...sets.map(x => x.length), 1), top = Math.max(...sets.flat(), 0);
   const labels = Array.from({ length: n }, (_, i) => `${i + 1}→${i + 2}`);
   const dmax = top * 1.12, step = [5, 10, 15, 30, 60, 120, 300, 600].find(x => Math.ceil(dmax / x) <= 4) || 600, max = Math.ceil(dmax / step) * step || step;   // graduations « rondes », 5 au plus
@@ -155,26 +155,31 @@ const route = T => T?.lat ? T.lat.map((la, i) => [la, T.lon[i]]).filter(p => p[0
 
 /** Séances à proposer : d'abord celles de la même série (tag en commun), puis les plus proches en distance. */
 function options(S, acts) {
-  const ids = new Set(S.map(a => a.id)), info = id => acts.find(x => x.id === id) || {}, fam = info(S[0].id).family;
-  const base = info(S[0].id), pool = acts.filter(x => x.family === fam && !ids.has(x.id));
-  const shared = base.category ? pool.filter(x => x.category === base.category && (!(base.subtags || []).length || (x.subtags || []).some(t => base.subtags.includes(t)))).sort((p, q) => q.start_local.localeCompare(p.start_local)) : [];   // même catégorie (et même précision)
-  const near = pool.filter(x => !shared.includes(x)).sort((p, q) => Math.abs(p.distance_m - S[0].distance_m) - Math.abs(q.distance_m - S[0].distance_m)).slice(0, 60);
-  const opt = x => `<option value="${x.id}">${dateFr(x.date)} · ${fr(x.distance_m / 1000, 1)} km · ${pace(x)} · ${esc(x.name)}</option>`;
-  return (shared.length ? `<optgroup label="Même série">${shared.map(opt).join("")}</optgroup>` : "") + `<optgroup label="Séances proches en distance">${near.map(opt).join("")}</optgroup>`;
+  S = S.map(a => ({ ...a, family: a.family || acts.find(x => x.id === a.id)?.family }));
+  const used = new Set(S.map(a => a.id)), byId = new Map(acts.map(x => [x.id, x]));
+  const opt = (x, why) => `<option value="${x.id}">${dateFr(x.date)} · ${fr(x.distance_m / 1000, 1)} km · ${esc(x.name)}${why ? ` (${esc(why)})` : ""}</option>`;
+  const near = SIM.filter(m => byId.has(m.id) && !used.has(m.id));
+  const seen = new Set(near.map(m => m.id));
+  const rest = acts.filter(x => x.family === S[0].family && !used.has(x.id) && !seen.has(x.id)).sort((p, q) => q.start_local.localeCompare(p.start_local));
+  return (near.length ? `<optgroup label="Séances similaires">${near.map(m => opt(byId.get(m.id), m.why)).join("")}</optgroup>` : `<optgroup label="Aucune séance similaire trouvée"></optgroup>`)
+    + `<optgroup label="Toutes les autres, par date">${rest.map(x => opt(x)).join("")}</optgroup>`;
 }
 
 /** Une seule séance : on propose d'ajouter la deuxième. */
 async function picker(el, A, acts) {
   el.innerHTML = `<a href="#/activity/${A.id}" class="back">${CHEV}Retour à la séance</a>
     <header class="page cmp-head"><div><h1>Comparer avec…</h1></div><ul class="cmp-list">${pill(A, 0, false)}</ul></header>
-    <section class="card"><div class="card-h"><div><h3>Choisissez une séance</h3><p class="sub">Celles de la même série (même tag) viennent en premier. Vous pourrez en ajouter jusqu'à ${MAX - 1} autres.</p></div></div>
+    <section class="card"><div class="card-h"><div><h3>Choisissez une séance</h3><p class="sub">Les séances au contenu proche viennent en premier. Vous pourrez en ajouter jusqu'à ${MAX - 1} autres.</p></div></div>
     <select id="pick" style="width:100%;max-width:560px"><option value="">Sélectionner…</option>${options([A], acts)}</select></section>`;
   el.querySelector("#pick").onchange = e => { if (e.target.value) location.hash = `#/compare/${A.id}/${e.target.value}`; };
 }
 
+let SIM = [];
+
 export async function render(el, idsParam) {
   const ids = [...new Set(idsParam.split("/").map(Number))].slice(0, MAX);
   const [S, acts] = await Promise.all([Promise.all(ids.map(id => api.activity(id))), api.activities()]);
+  SIM = await fetch(`/api/activity/${ids[0]}/similar`).then(r => r.ok ? r.json() : []).catch(() => []);
   if (S.length === 1) return picker(el, S[0], acts);
   if (ui.ids !== idsParam) ui = { ids: idsParam, tab: "", avg: false };
   const speed = isSpeed(S[0].type), C = COLORS();

@@ -1,13 +1,13 @@
 /* Service worker — permet l'ouverture hors ligne de l'application (coque, scripts, styles, polices, bibliothèques).
    Les données (/api/…) ne sont JAMAIS mises en cache : elles viennent toujours du serveur.
    Servi à la racine par Flask (/sw.js) pour contrôler toute l'application. */
-const VERSION = "v1";                       // changer cette valeur force le rafraîchissement du cache chez tout le monde
+const VERSION = "v9";                       // changer cette valeur force le rafraîchissement du cache chez tout le monde
 const CACHE = `garmin-${VERSION}`;
 const SHELL = [
   "/", "/manifest.webmanifest",
-  "/static/css/app.css",
-  ...["api", "charts", "filters", "format", "main", "map", "sync", "wheel"].map(n => `/static/js/${n}.js`),
-  ...["activities", "compare", "dashboard", "detail", "forme", "heatmap", "series", "stat", "vdot", "widgets"].map(n => `/static/js/pages/${n}.js`),
+  "/static/css/app.css", "/static/css/mobile.css",
+  ...["api", "charts", "filters", "format", "main", "map", "mobile", "sync", "wheel"].map(n => `/static/js/${n}.js`),
+  ...["reps", "activities", "compare", "dashboard", "detail", "forme", "heatmap", "series", "stat", "vdot", "widgets"].map(n => `/static/js/pages/${n}.js`),
   "/static/icons/apple-touch-icon.png", "/static/icons/icon-192.png",
   // bibliothèques externes (mêmes URL que dans index.html) : préchargées pour que la carte et les graphiques marchent aussi hors ligne
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",

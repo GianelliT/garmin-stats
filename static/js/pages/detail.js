@@ -1,10 +1,11 @@
+import { repsCard, destroyReps } from "./reps.js";
 import { api } from "../api.js";
 import { alpha, axis, fade, mk } from "../charts.js";
 import { CATS, SUB_HINT, WITH_SUB, catPills, serieHref, css, dateLong, esc, familyColor, fr, isSpeed, mmss, paceLabel, paceParts, ramp, speedParts, speedText, typeLabel } from "../format.js";
 import { osmMap } from "../map.js";
 
 let map, hl, marker, bounds, charts = [];
-export function destroy() { map?.remove(); map = hl = marker = bounds = null; charts.forEach(c => c.destroy()); charts = []; }
+export function destroy() { destroyReps(); map?.remove(); map = hl = marker = bounds = null; charts.forEach(c => c.destroy()); charts = []; }
 
 const plural = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -31,7 +32,7 @@ function splitsCard(a, S, gps) {
   const w = v => vmax === vmin ? 100 : 30 + 70 * (v - vmin) / (vmax - vmin);
   const rows = S.map((s, i) => `<div class="sr ${i === best ? "best" : ""}" data-i="${i}"><span class="k">${s.km}</span><span class="p">${speedText(1000 / s.s, a.type)}</span>
     <div><div class="t" style="width:${w(sp[i])}%"></div></div><span class="hr">${s.hr ? Math.round(s.hr) : ""}</span></div>`).join("");
-  return `<section class="card splits c4 ${gps ? "hh" : ""}"><header class="card-h"><div><h3>Kilomètre par kilomètre</h3><p class="sub">Plus rapide : km ${S[best].km} en ${speedText(1000 / S[best].s, a.type)}</p></div></header>
+  return `<section data-tab="tours" class="card splits c4 ${gps ? "hh" : ""}"><header class="card-h"><div><h3>Kilomètre par kilomètre</h3><p class="sub">Plus rapide : km ${S[best].km} en ${speedText(1000 / S[best].s, a.type)}</p></div></header>
     <div class="srows"><div class="sr h"><span>Km</span><span>${paceLabel(a.type)}</span><span></span><span>${hasHr ? "FC" : ""}</span></div>${rows}</div></section>`;
 }
 
@@ -42,7 +43,7 @@ function lapsCard(a, gps) {
   const rows = laps.map(l => `<tr data-i="${l.n - 1}"><td>${l.n}</td><td>${n(l.dist, v => fr(v / 1000, 2) + " km")}</td><td>${n(l.time, mmss)}</td><td>${speedText(l.spd, a.type)}</td>
     <td>${n(l.hr)}</td><td>${n(l.hr_max)}</td><td>${n(l.up, v => Math.round(v) + " m")}</td><td>${n(l.down, v => Math.round(v) + " m")}</td>
     ${cad ? `<td>${n(l.cad)}</td>` : ""}${pwr ? `<td>${n(l.pwr, v => Math.round(v) + " W")}</td>` : ""}</tr>`).join("");
-  return `<section class="card flush lapsc c12"><header class="card-h pad"><div><h3>Tours</h3><p class="sub">${gps ? "Cliquez sur une ligne pour la voir sur la carte" : "Découpage de la séance"}</p></div></header>
+  return `<section data-tab="tours" class="card flush lapsc c12"><header class="card-h pad"><div><h3>Tours</h3><p class="sub">${gps ? "Cliquez sur une ligne pour la voir sur la carte" : "Découpage de la séance"}</p></div></header>
     <div class="scroll"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
@@ -52,14 +53,14 @@ function zonesCard(a) {
   const z = a.zones.map(v => v || 0), tot = z.reduce((x, y) => x + y, 0);
   if (!tot) return "";
   const max = Math.max(...z);
-  return `<section class="card c6"><header class="card-h"><div><h3>Zones de fréquence cardiaque</h3><p class="sub">Temps passé à chaque intensité</p></div></header><div class="zrows">
+  return `<section data-tab="zones" class="card c6"><header class="card-h"><div><h3>Zones de fréquence cardiaque</h3><p class="sub">Temps passé à chaque intensité</p></div></header><div class="zrows">
     ${[4, 3, 2, 1, 0].map(i => `<div class="zr" style="--c:${ZC(i)}"><span class="z">Z${i + 1}</span><div class="t"><i style="width:${z[i] / max * 100}%"></i></div><span class="tm">${mmss(z[i])}</span><span class="pc">${Math.round(100 * z[i] / tot)} %</span></div>`).join("")}</div></section>`;
 }
 function effortCard(a) {
   const te = (v, c) => v == null ? "–" : `${fr(v, 1)}<span class="te" style="--c:${c}">${[1, 2, 3, 4, 5].map(i => `<i class="${v >= i - .5 ? "on" : ""}"></i>`).join("")}</span>`;
   const rows = [["FC max", a.max_hr ? `${a.max_hr} bpm` : null], ["Calories", a.calories ? `${Math.round(a.calories)} kcal` : null],
     ["Effet aérobie", a.aerobic_te != null ? te(a.aerobic_te, "var(--ac)") : null], ["Effet anaérobie", a.anaerobic_te != null ? te(a.anaerobic_te, "var(--load)") : null]].filter(r => r[1]);
-  return rows.length ? `<section class="card c6"><header class="card-h"><div><h3>Effort</h3><p class="sub">Ce que la séance a demandé à votre corps</p></div></header><dl class="frow">${rows.map(([l, v]) => `<div class="fr"><dt>${l}</dt><dd>${v}</dd></div>`).join("")}</dl></section>` : "";
+  return rows.length ? `<section data-tab="zones" class="card c6"><header class="card-h"><div><h3>Effort</h3><p class="sub">Ce que la séance a demandé à votre corps</p></div></header><dl class="frow">${rows.map(([l, v]) => `<div class="fr"><dt>${l}</dt><dd>${v}</dd></div>`).join("")}</dl></section>` : "";
 }
 
 // ───────── Carte : tracé coloré par allure, km, survol ─────────
@@ -319,6 +320,47 @@ function wireTitle(el, a) {
   paint();
 }
 
+// ───────── Onglets (téléphone) : une rubrique par « page », au doigt ou au toucher ─────────
+let curTab = "resume", tourMode = "laps";   // conservé d'une séance à l'autre
+function wireTabs(el) {
+  const grid = el.querySelector(".grid"), bar = el.querySelector(".atabs"), cards = [...grid.querySelectorAll("[data-tab]")];
+  const tabs = [["resume", "Résumé"], ["tours", "Tours"], ["courbes", "Courbes"], ["zones", "Effort"]].filter(([k]) => cards.some(c => c.dataset.tab === k));
+  const seg = grid.querySelector(".tourseg");
+  if (seg) {
+    const mode = m => { tourMode = grid.dataset.mode = m; seg.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.m === m); b.setAttribute("aria-pressed", b.dataset.m === m); }); };
+    seg.onclick = e => { const b = e.target.closest("button"); if (b) mode(b.dataset.m); };
+    mode(tourMode);
+  }
+  if (tabs.length < 2) return bar.remove();
+  bar.innerHTML = tabs.map(([k, l]) => `<button type="button" role="tab" data-k="${k}">${l}</button>`).join("");
+  const show = k => {
+    curTab = grid.dataset.active = k;
+    cards.forEach(c => c.classList.toggle("off", !c.dataset.tab.split(" ").includes(k)));
+    bar.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", b.dataset.k === k));
+    requestAnimationFrame(() => {                 // la carte a pu changer de taille ou réapparaître
+      if (!map || !grid.querySelector(".map-card:not(.off)")) return;
+      map.invalidateSize();
+      if (!el.querySelector(".sel")) map.fitBounds(bounds);
+    });
+  };
+  const go = k => { const stuck = bar.getBoundingClientRect().top <= el.getBoundingClientRect().top + 1; show(k); if (stuck) grid.scrollIntoView(); };
+  bar.onclick = e => { const b = e.target.closest("button"); if (b) go(b.dataset.k); };
+  let x = null, y;
+  grid.addEventListener("touchstart", e => {      // pas de balayage sur la carte, les courbes ou un tableau qui défile
+    const sc = e.target.closest(".scroll");
+    x = e.touches.length > 1 || e.target.closest(".map, canvas") || (sc && sc.scrollWidth > sc.clientWidth) ? null : e.touches[0].clientX;
+    y = e.touches[0].clientY;
+  }, { passive: true });
+  grid.addEventListener("touchend", e => {
+    if (x == null || !matchMedia("(max-width:760px)").matches) return;
+    const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    const next = tabs[tabs.findIndex(([k]) => k === curTab) + (dx < 0 ? 1 : -1)];
+    if (next) go(next[0]);
+  });
+  show(tabs.some(([k]) => k === curTab) ? curTab : "resume");
+}
+
 export async function render(el, id) {
   const [a, acts] = await Promise.all([api.activity(id), api.activities()]);
   const meta = acts.find(x => x.id === a.id) || {}, T = a.track, S = a.splits || [], laps = a.laps || [];
@@ -329,18 +371,21 @@ export async function render(el, id) {
   const where = [meta.city, meta.region].filter(Boolean)[0];
 
   el.innerHTML = `<a href="#/activities" class="back">${CHEV("m15 18-6-6 6-6")}Activités</a>
-    <header class="page"><div class="head"><div class="titlebar" id="titlebar"><h1 id="title"></h1><button type="button" class="btn icon" id="rename" title="Renommer la séance" aria-label="Renommer la séance">${PENCIL}</button><div class="tagline" id="tagline"></div></div>
+    <header class="page act-head"><div class="head"><div class="titlebar" id="titlebar"><h1 id="title"></h1><button type="button" class="btn icon" id="rename" title="Renommer la séance" aria-label="Renommer la séance">${PENCIL}</button><button type="button" class="btn icon" id="det" aria-expanded="false" aria-label="Détails et modification">⋯</button><div class="tagline" id="tagline"></div></div>
       <p class="sub">${cap(dateLong(a.start_local))} à ${a.start_local.slice(11, 16)} · ${typeLabel(a.type)}${where ? " · " + esc(where) : ""}</p><p class="sub" id="orig"></p>
       <div id="descr"></div><span class="save" id="saved" role="status"></span></div>
       <div class="actions"><span class="sync-msg" id="rlmsg" role="status"></span>${nav(older, "m15 18-6-6 6-6", "Séance précédente")}${nav(newer, "m9 18 6-6-6-6", "Séance suivante")}<a class="btn" href="#/compare/${a.id}">Comparer</a>
         <button type="button" class="btn icon" id="reload" title="Recharger les données de cette séance depuis Garmin (tracé, kilomètres, tours)" aria-label="Recharger depuis Garmin">${RELOAD}</button></div></header>
-    <div class="grid" style="--route:${color}">
-      <section class="card flush c12"><dl class="stats">${keyStats(a).map(stat).join("")}</dl></section>
-      ${gps ? `<section class="card flush map-card c${S.length ? 8 : 12} hh"><div id="map" class="map"></div><div class="maplegend">Lent<i></i>Rapide</div>
+    <div class="atabs" role="tablist" aria-label="Rubriques de la séance"></div>
+    <div class="grid tabbed" style="--route:${color}">
+      <section data-tab="resume" class="card flush c12"><dl class="stats">${keyStats(a).map(stat).join("")}</dl></section>
+      ${gps ? `<section data-tab="resume" class="card flush map-card c${S.length ? 8 : 12} hh"><div id="map" class="map"></div><div class="maplegend">Lent<i></i>Rapide</div>
         <div class="mapbtns"><button class="btn" id="fit">Tout le parcours</button></div></section>` : ""}
+      ${showLaps && S.length ? '<div class="seg tourseg" data-tab="tours"><button type="button" data-m="laps">Par tour</button><button type="button" data-m="km">Par km</button></div>' : ""}
+      ${showLaps ? `<section id="reps" data-tab="${a.fast?.length ? "resume" : "tours"}" class="card c12"></section>` : ""}
       ${S.length ? splitsCard(a, S, gps) : ""}
       ${showLaps ? lapsCard(a, gps) : ""}
-      ${T?.dist ? `<section class="card c12"><header class="card-h"><div><h3>Pendant la séance</h3><p class="sub">Survolez une courbe pour suivre le même instant sur la carte</p></div></header><div id="mc"></div></section>` : ""}
+      ${T?.dist ? `<section data-tab="courbes" class="card c12"><header class="card-h"><div><h3>Pendant la séance</h3><p class="sub">Survolez une courbe pour suivre le même instant sur la carte</p></div></header><div id="mc"></div></section>` : ""}
       ${zonesCard(a)}${effortCard(a)}
     </div>`;
 
@@ -351,6 +396,10 @@ export async function render(el, id) {
     map.on("click", () => map.scrollWheelZoom.enable());
   }
   if (T?.dist) metricCharts(el.querySelector("#mc"), a, T, color);
+  wireTabs(el);
+  repsCard(el, a, lap => { if (gps) highlight(lap ? ptsBetween(T, (_, t) => t >= lap.t0 && t <= lap.t0 + (lap.elapsed || lap.time || 0)) : null); });
+  const det = el.querySelector("#det");
+  det.onclick = () => det.setAttribute("aria-expanded", el.querySelector(".head").classList.toggle("open"));
 
   // km : un clic met le kilomètre en évidence sur la carte (un second clic revient au parcours entier), comme pour les tours
   const rows = el.querySelector(".srows");

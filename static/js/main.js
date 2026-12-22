@@ -31,7 +31,8 @@ const TABS = [
   ["vdot", "VDOT", I('<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M9 2h6"/>')],
   ["heatmap", "Carte", I('<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>')],
 ];
-let current;
+let current, shown;
+const positions = new Map();   // défilement mémorisé par page : « retour » revient au même endroit
 
 async function sportChips() {
   const acts = await api.activities(), count = {};
@@ -53,15 +54,19 @@ async function sportChips() {
 async function route() {
   const hash = location.hash || "#/dashboard", app = document.getElementById("app");
   const r = ROUTES.find(x => x.re.test(hash));
+  if (shown) positions.set(shown, app.scrollTop || scrollY);
+  const back = shown !== hash ? positions.get(hash) : 0;
+  shown = hash;
   current?.destroy?.();
   current = r?.page;
   document.getElementById("nav").innerHTML = TABS.map(([id, label, icon]) =>
     `<a href="#/${id}" class="${r?.tab === id ? "on" : ""}" aria-label="${label}" title="${label}">${icon}${label}</a>`).join("");
   if (!r) { app.innerHTML = '<p class="msg">Page introuvable</p>'; return; }
   app.innerHTML = '<p class="msg">Chargement…</p>';
-  scrollTo(0, 0);
+  scrollTo(0, 0); app.scrollTop = 0;
   try {
     await r.page.render(app, ...hash.match(r.re).slice(1));
+    if (back && r.tab === "activities" && shown === hash) { app.scrollTop = back; if (!app.scrollTop) scrollTo(0, back); }
   } catch (e) {
     console.error(e);
     app.innerHTML = `<p class="msg err">${e.message}</p>`;

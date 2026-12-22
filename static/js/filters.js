@@ -75,6 +75,14 @@ export function filterBar(el, activities, onChange, { search = true, period = tr
       <label>Moment${sel("when", WHEN_OPTIONS)}</label><label>Jour${sel("dow", DOW_OPTIONS)}</label>
       <div class="foot"><button type="button" class="btn reset">Réinitialiser</button></div></div></details></div>`;
   const fields = [...el.querySelectorAll("[name]")], badge = el.querySelector("summary b");
+  // téléphone, pages avec recherche : la période passe dans le panneau, son résumé s'affiche sur le bouton
+  const slim = search && period && matchMedia("(max-width:760px)").matches;
+  if (slim) {
+    const lab = document.createElement("label");
+    lab.append("Période", el.querySelector("[name=period]"));
+    el.querySelector(".advgrid").prepend(lab);
+    el.querySelector(".fbar").classList.add("slim");
+  }
   fields.forEach(i => { const v = i.name === "period" ? (periodKey ? ls.get(pkey) : store.period) || defaultPeriod : SAVED[i.name]; if (v) i.value = v; if (i.name === "period" && !i.value) i.value = defaultPeriod; });
   const read = () => {
     const f = Object.fromEntries(fields.map(i => [i.name, i.value]));
@@ -82,12 +90,13 @@ export function filterBar(el, activities, onChange, { search = true, period = tr
     f.family = fam;
     if (period) { if (!periodKey) store.period = f.period; ls.set(pkey, f.period); }
     for (const i of fields) if (i.name !== "period") SAVED[i.name] = i.value;
-    const n = fields.filter(i => i.closest(".advgrid") && i.value).length;
+    const n = fields.filter(i => i.name !== "period" && i.closest(".advgrid") && i.value).length;
+    if (slim) el.querySelector("summary").childNodes[1].textContent = ({ 30: "30 j", 90: "3 mois", 365: "12 mois", ytd: "Année", all: "Tout" })[f.period] || f.period;
     badge.textContent = n || ""; badge.classList.toggle("n", n > 0);
     return f;
   };
   read();
   el.addEventListener("input", () => onChange(read()));
-  el.querySelector(".reset").onclick = () => { fields.filter(i => i.closest(".advgrid")).forEach(i => { i.value = ""; }); onChange(read()); };
+  el.querySelector(".reset").onclick = () => { fields.filter(i => i.name !== "period" && i.closest(".advgrid")).forEach(i => { i.value = ""; }); onChange(read()); };
   return read;
 }

@@ -1,0 +1,70 @@
+/* Téléphone : coque d'application (en-tête et barre d'onglets fixes, un seul défilement vertical) */
+.dtabs{display:none}
+@media(max-width:760px){
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{display:flex;flex-direction:column;height:100dvh;min-height:0}
+  .top{flex:none;padding:calc(8px + env(safe-area-inset-top)) var(--gut) 8px;border-bottom:1px solid var(--line)}
+  main{flex:1;min-height:0;width:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+    padding-top:12px;padding-bottom:calc(84px + env(safe-area-inset-bottom));scroll-padding-top:52px}
+  .top nav{background:var(--surface);backdrop-filter:none}
+  .top nav a{min-height:48px;justify-content:center}
+  .top nav a:active,.dtabs button:active{transform:scale(.96)}
+
+  /* onglets de l'Aperçu */
+  .dtabs{display:flex;position:sticky;top:-12px;z-index:600;gap:4px;margin:0 calc(-1*var(--gut)) 10px;
+    padding:8px var(--gut);background:var(--bg)}
+  .dtabs button{flex:1;min-width:0;height:36px;padding:0 4px;border:0;border-radius:10px;background:var(--soft);
+    color:var(--ink-2);font:550 12.5px var(--font)}
+  .dtabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+  /* hors écran plutôt que display:none : les graphiques gardent leur taille */
+  .grid .dhide{position:fixed!important;left:-200vw;top:0;width:calc(100vw - 2*var(--gut));visibility:hidden}
+
+  .atabs{top:-12px}
+  .month{position:sticky;top:-12px;z-index:5;margin:0;padding:8px 0;background:var(--bg)}
+}
+
+@media(max-width:760px){
+  /* le sélecteur de sport a sa propre barre : il ne recouvre plus le contenu */
+  .top{display:flex;align-items:center;justify-content:space-between;height:auto;padding:calc(8px + env(safe-area-inset-top)) var(--gut) 8px;border-bottom:1px solid var(--line)}
+  .top .brand{display:flex;font-size:16px;gap:8px}
+  .sportsel{position:relative;top:auto;right:auto;margin-left:auto}
+  main{padding-top:12px}
+  .page>div:first-child:not(.head) h1{padding-right:0;min-height:0}
+  .dtabs{z-index:40}
+  .bigmap{height:calc(100dvh - 270px)}
+  body:has(.act-head,.cmp-head,.vd-fields) .top{padding:0;border:0}
+  body:has(.act-head,.cmp-head,.vd-fields) .brand{display:none}
+  body:has(.act-head,.cmp-head,.vd-fields) main{padding-top:calc(12px + env(safe-area-inset-top))}
+  body:has(.act-head,.cmp-head,.vd-fields) :is(.dtabs,.atabs){top:-12px}
+
+  /* VDOT : une rubrique par onglet, champs en lignes, tableaux sans défilement latéral */
+  main:has(.vd-fields) .page .sub{display:none}
+  .vd-fields{gap:12px}
+  .vd-fields>label,.vd-fields>.vd-f{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:8px}
+  .vd-fields>.vd-f>label{grid-column:1}
+  .vd-fields>.vd-f>.vd-in{grid-column:2}
+  .vd-in input,.vd-in select{width:100%;height:48px;font-size:18px}
+  #tp :is(th,td):nth-child(3){display:none}
+  #tp :is(th,td){padding-left:4px;padding-right:4px;font-size:12px}
+  .vd-scroll{max-height:calc(100dvh - 370px);min-height:260px}
+  .vd-tbl:has(th:nth-child(10)) :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(6),:nth-child(7),:nth-child(9)),
+  .vd-tbl:has(th:nth-child(9):last-child) :is(th,td):is(:nth-child(2),:nth-child(n+7)),
+  .vd-tbl:has(th:nth-child(5):last-child) :is(th,td):nth-child(3){display:none}
+  .vd-tbl :is(th,td){padding-left:6px!important;padding-right:6px!important}
+}
+
+@media(max-width:760px){
+  /* Séries : mêmes onglets et mêmes cartes que les autres pages */
+  #cats[data-show="0"]>:not(:nth-child(1)),#cats[data-show="1"]>:not(:nth-child(2)),
+  #cats[data-show="2"]>:not(:nth-child(3)),#cats[data-show="3"]>:not(:nth-child(4)){display:none}
+  #cats .sublist{max-height:none}
+  /* tableau des séances : date, distance, allure */
+  .stbl :is(th[data-k],td[data-c]){display:none}
+  .stbl :is([data-k=date],[data-c=date],[data-k=dist],[data-c=dist],[data-k=pace],[data-c=pace],[data-k=fpace],[data-c=fpace]){display:table-cell}
+  .stbl:has([data-k=fpace]) :is([data-k=pace],[data-c=pace]){display:none}
+  .stbl [data-c=date] .muted{display:none}
+  .stbl :is(th,td){text-align:right!important;padding-left:6px!important;padding-right:8px!important}
+  .stbl :is([data-k=date],[data-c=date]){text-align:left!important}
+  .stbl th button{font-size:11px;padding-left:0;padding-right:0;white-space:normal}
+  .stbl .pill-rec{display:block;margin:0}
+}

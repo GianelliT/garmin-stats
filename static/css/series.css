@@ -1,0 +1,31 @@
+/* Page Séries */
+.sr-cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.sr-cats button{display:flex;flex-direction:column;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-top:4px solid var(--c);border-radius:14px;background:var(--surface);color:var(--ink);font:500 13px var(--font);cursor:pointer}
+.sr-cats b{font-size:26px;line-height:1.15;letter-spacing:-.03em}
+.sr-cats button[aria-pressed=true]{background:color-mix(in srgb,var(--c,var(--ac)) 16%,var(--surface));border-color:var(--c,var(--ac))}
+.sr-cats .sr-inbox{grid-column:1/-1;--c:var(--ac);border-top-width:1px;align-items:center}
+.sr-tools{display:flex;gap:8px;margin-bottom:10px}
+.sr-tools input,.sr-tools select{flex:1;min-width:0;height:40px}
+.sr-all,.sr-list li{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.sr-all{display:flex;flex-direction:column;padding:12px 16px;margin-bottom:8px;border-color:var(--c)}
+.sr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:8px}
+.sr-list li{display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px}
+.sr-list li.sel{border-color:var(--ac);background:var(--ac-soft)}
+.sr-list a{flex:1;min-width:0;display:flex;flex-direction:column}
+.sr-list b,.sr-list a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr-list b{font-size:15.5px}
+.sr-all span,.sr-list a span{font-size:12.5px;color:var(--ink-3)}
+.sr-list a i{height:4px;width:var(--w);margin-top:8px;border-radius:4px;background:var(--c)}
+.sr-list em{font:650 18px var(--font);font-style:normal;text-align:right;white-space:nowrap}
+.sr-list em small{display:block;margin:0}
+.sr-list input[type=checkbox]{flex:none;width:22px;height:22px}
+.sr-hero{display:grid;grid-template-columns:3fr 2fr;gap:4px 16px;margin-bottom:12px}
+.sr-hero div{display:flex;flex-direction:column}
+.sr-hero span,.sr-hero p{font-size:12.5px;color:var(--ink-3)}
+.sr-hero .good{color:var(--good)} .sr-hero .bad{color:var(--bad)}
+.sr-hero strong{font-size:34px;line-height:1.2;letter-spacing:-.03em}
+.sr-hero b{font-size:22px;line-height:1.8}
+.sr-hero p{grid-column:1/-1}
+.sr-bar{position:sticky;bottom:8px;z-index:20;margin-top:10px;display:flex;justify-content:center}
+.sr-bar .btn{box-shadow:0 8px 24px var(--sh)}
+.sr-bar .btn[aria-disabled=true]{background:var(--ink-2);color:var(--bg)}

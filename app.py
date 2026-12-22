@@ -520,6 +520,54 @@ def activity(aid):
     return jsonify(a)
 
 
+@app.get("/api/activity/<int:aid>/similar")
+def similar(aid):
+    """Séances au contenu proche : mêmes répétitions, sinon même catégorie / précision et parcours comparable."""
+    rows = q("SELECT a.activity_id AS id, a.date, a.type, a.distance_m, a.elevation_m, m.category, t.laps "
+             "FROM activities a LEFT JOIN activity_meta m ON m.activity_id = a.activity_id "
+             "LEFT JOIN tracks t ON t.activity_id = a.activity_id")
+    subs, over = subs_by_activity(), fast_overrides()
+
+    def shape(r):
+        laps = json.loads(r["laps"] or "[]")
+        cat = r["category"]
+        detect = cat == "seance" or (not cat and family(r["type"]) == "run")
+        fast = set(fast_for(laps, detect, over.get(r["id"])))
+        reps = [l for l in laps if l.get("n") in fast]
+        mid = lambda k: sorted(l.get(k) or 0 for l in reps)[len(reps) // 2] if reps else 0
+        return len(reps), mid("dist"), mid("time")
+
+    base = next((r for r in rows if r["id"] == aid), None)
+    if not base:
+        return jsonify([])
+    n, dist, time = shape(base)
+    close = lambda x, y: min(x, y) / max(x, y) if x and y else 0
+    out = []
+    for r in rows:
+        if r["id"] == aid or family(r["type"]) != family(base["type"]):
+            continue
+        same_sub = bool(set(subs.get(aid, [])) & set(subs.get(r["id"], [])))
+        if n >= 2:      # fractionné : la longueur ou la durée des répétitions doit correspondre
+            m, d, t = shape(r)
+            fit = max(close(dist, d), close(time, t))
+            if m < 2 or (fit < 0.85 and not same_sub):
+                continue
+            score = 3 * fit + 2 * close(n, m) + 2 * same_sub
+            why = f"{m} × {round(d / 10) * 10} m"
+        else:
+            if base["category"] != r["category"] or (base["type"] == "trail_running") != (r["type"] == "trail_running"):
+                continue
+            fit = close(base["distance_m"], r["distance_m"])
+            if fit < 0.8 and not same_sub:
+                continue
+            hills = close((base["elevation_m"] or 0) + 50, (r["elevation_m"] or 0) + 50)
+            score = 2 * fit + hills + 3 * same_sub
+            why = "même précision" if same_sub else ""
+        out.append((score, str(r["date"]), {"id": r["id"], "why": why}))
+    out.sort(key=lambda x: x[:2], reverse=True)
+    return jsonify([x[2] for x in out[:20]])
+
+
 @app.put("/api/activity/<int:aid>/fast")
 def set_fast(aid):
     """Corrige à la main les tours rapides d'une activité : {laps: [numéros de tours]}. Une liste vide veut dire « aucun tour rapide ».
