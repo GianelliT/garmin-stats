@@ -66,6 +66,7 @@ export function filterBar(el, activities, onChange, { search = true, period = tr
   el.innerHTML = `<div class="fbar">${search ? '<input name="q" type="search" placeholder="Rechercher (nom, note, tag)">' : ""}
     ${period ? sel("period", periods) : ""}
     <details class="adv"><summary>${ICON_FILTER}Filtres<b></b></summary><div class="advgrid">
+      <div class="ahead"><strong>Filtres</strong><button type="button" class="aclose" aria-label="Fermer les filtres">✕</button></div>
       ${hasCats ? `<label>Catégorie${sel("cat", [["", "Toutes"], ...Object.entries(CATS), ["none", "Sans catégorie"]])}</label>
       <label>Précision<select name="sub"><option value="">Toutes</option>${subOptions.map(([c, items]) => `<optgroup label="${CATS[c]}">${items.map(([v, n]) => `<option value="${esc(v)}">${esc(v)} (${n})</option>`).join("")}</optgroup>`).join("")}</select></label>` : ""}
       <label>Type précis${sel("type", [["", "Tous"], ...types.map(t => [t, typeLabel(t)])])}</label>
@@ -73,7 +74,7 @@ export function filterBar(el, activities, onChange, { search = true, period = tr
       <label>Du<input name="from" type="date"></label><label>Au<input name="to" type="date"></label>
       ${range("d", "Distance", "km")}${range("t", "Durée", "min")}${range("e", "Dénivelé", "m")}${range("h", "FC moyenne", "bpm")}
       <label>Moment${sel("when", WHEN_OPTIONS)}</label><label>Jour${sel("dow", DOW_OPTIONS)}</label>
-      <div class="foot"><button type="button" class="btn reset">Réinitialiser</button></div></div></details></div>`;
+      <div class="foot"><button type="button" class="btn reset">Réinitialiser</button><button type="button" class="btn pri aclose">Voir les résultats</button></div></div></details></div>`;
   const fields = [...el.querySelectorAll("[name]")], badge = el.querySelector("summary b");
   // téléphone, pages avec recherche : la période passe dans le panneau, son résumé s'affiche sur le bouton
   const slim = search && period && matchMedia("(max-width:760px)").matches;
@@ -97,6 +98,7 @@ export function filterBar(el, activities, onChange, { search = true, period = tr
   };
   read();
   el.addEventListener("input", () => onChange(read()));
+  el.querySelectorAll(".aclose").forEach(b => { b.onclick = () => { el.querySelector(".adv").open = false; }; });
   el.querySelector(".reset").onclick = () => { fields.filter(i => i.name !== "period" && i.closest(".advgrid")).forEach(i => { i.value = ""; }); onChange(read()); };
   return read;
 }

@@ -324,7 +324,7 @@ function wireTitle(el, a) {
 let curTab = "resume", tourMode = "laps";   // conservé d'une séance à l'autre
 function wireTabs(el) {
   const grid = el.querySelector(".grid"), bar = el.querySelector(".atabs"), cards = [...grid.querySelectorAll("[data-tab]")];
-  const tabs = [["resume", "Résumé"], ["tours", "Tours"], ["courbes", "Courbes"], ["zones", "Effort"]].filter(([k]) => cards.some(c => c.dataset.tab === k));
+  const tabs = [["resume", "Résumé"], ["analyse", "Analyse"], ["tours", "Tours"], ["courbes", "Courbes"], ["zones", "Effort"]].filter(([k]) => cards.some(c => c.dataset.tab === k));
   const seg = grid.querySelector(".tourseg");
   if (seg) {
     const mode = m => { tourMode = grid.dataset.mode = m; seg.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.m === m); b.setAttribute("aria-pressed", b.dataset.m === m); }); };
@@ -379,10 +379,10 @@ export async function render(el, id) {
     <div class="atabs" role="tablist" aria-label="Rubriques de la séance"></div>
     <div class="grid tabbed" style="--route:${color}">
       <section data-tab="resume" class="card flush c12"><dl class="stats">${keyStats(a).map(stat).join("")}</dl></section>
-      ${gps ? `<section data-tab="resume" class="card flush map-card c${S.length ? 8 : 12} hh"><div id="map" class="map"></div><div class="maplegend">Lent<i></i>Rapide</div>
+      ${gps ? `<section data-tab="${showLaps && a.fast?.length ? "resume analyse" : "resume"}" class="card flush map-card c${S.length ? 8 : 12} hh"><div id="map" class="map"></div><div class="maplegend">Lent<i></i>Rapide</div>
         <div class="mapbtns"><button class="btn" id="fit">Tout le parcours</button></div></section>` : ""}
       ${showLaps && S.length ? '<div class="seg tourseg" data-tab="tours"><button type="button" data-m="laps">Par tour</button><button type="button" data-m="km">Par km</button></div>' : ""}
-      ${showLaps ? `<section id="reps" data-tab="${a.fast?.length ? "resume" : "tours"}" class="card c12"></section>` : ""}
+      ${showLaps ? `<section id="reps" data-tab="${a.fast?.length ? "analyse" : "tours"}" class="card c12"></section>` : ""}
       ${S.length ? splitsCard(a, S, gps) : ""}
       ${showLaps ? lapsCard(a, gps) : ""}
       ${T?.dist ? `<section data-tab="courbes" class="card c12"><header class="card-h"><div><h3>Pendant la séance</h3><p class="sub">Survolez une courbe pour suivre le même instant sur la carte</p></div></header><div id="mc"></div></section>` : ""}
