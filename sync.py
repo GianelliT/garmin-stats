@@ -11,7 +11,8 @@ from garmin_personal_api import (
 )
 from garmin_personal_api.errors import HttpError
 
-DB_PATH = "garmin.db"
+from db import DB_PATH
+
 MAX_CALLS_PER_MIN = 90   # Garmin a répondu limit=100 ; on garde de la marge
 
 SCHEMA = """

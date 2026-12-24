@@ -112,13 +112,18 @@ def km_splits(recs):
     return out
 
 
+def thin(seq, n):
+    """Au plus n éléments, régulièrement espacés."""
+    return seq[::max(1, -(-len(seq) // n))]
+
+
 def compact(recs):
-    rs = recs[::max(1, len(recs) // MAX_PTS)]
+    rs = thin(recs, MAX_PTS)
     col = lambda k, n: [rd(x.get(k), n) for x in rs]
     pts = {"t": col("t", 0), "lat": col("lat", 5), "lon": col("lon", 5), "alt": col("alt", 1),
            "hr": col("hr", 0), "spd": col("spd", 2), "dist": col("dist", 0), "cad": col("cad", 0)}
     gps = [(x["lat"], x["lon"]) for x in rs if "lat" in x]
-    poly = [[round(a, 5), round(b, 5)] for a, b in gps[::max(1, len(gps) // MAX_POLY)]]
+    poly = [[round(a, 5), round(b, 5)] for a, b in thin(gps, MAX_POLY)]
     return pts, poly, bool(gps)
 
 

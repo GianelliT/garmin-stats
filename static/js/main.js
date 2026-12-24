@@ -5,10 +5,10 @@ import * as dashboard from "./pages/dashboard.js";
 import * as heatmap from "./pages/heatmap.js";
 import * as series from "./pages/series.js";
 import * as stat from "./pages/stat.js";
-import * as vdot from "./pages/vdot.js";
+import * as allures from "./pages/allures.js";
 import { api } from "./api.js";
 import { setup } from "./charts.js";
-import { FAMILIES, familyColor } from "./format.js";
+import { FAMILIES, esc, familyColor } from "./format.js";
 import { setFamily, store } from "./filters.js";
 
 // Une page = un module exportant render(el, ...params) et, si besoin, destroy().
@@ -20,7 +20,7 @@ const ROUTES = [
   { re: /^#\/compare\/(\d+(?:\/\d+){0,4})$/, page: compare, tab: "activities" },   // 1 à 5 séances
   { re: /^#\/heatmap$/, page: heatmap, tab: "heatmap" },
   { re: /^#\/series$/, page: series, tab: "series" },
-  { re: /^#\/vdot$/, page: vdot, tab: "vdot" },
+  { re: /^#\/(?:allures|vdot)$/, page: allures, tab: "allures" },   // « vdot » : anciens favoris
   { re: /^#\/serie\/([a-z]+)(?:\/(.+))?$/, page: series, tab: "series" },
 ];
 const I = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
@@ -28,10 +28,10 @@ const TABS = [
   ["dashboard", "Aperçu", I('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>')],
   ["activities", "Activités", I('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>')],
   ["series", "Séries", I('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>')],
-  ["vdot", "VDOT", I('<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M9 2h6"/>')],
+  ["allures", "Allures", I('<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M9 2h6"/>')],
   ["heatmap", "Carte", I('<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>')],
 ];
-let current, shown;
+let current, shown, navId = 0;
 const positions = new Map();   // défilement mémorisé par page : « retour » revient au même endroit
 
 async function sportChips() {
@@ -57,19 +57,25 @@ async function route() {
   if (shown) positions.set(shown, app.scrollTop || scrollY);
   const back = shown !== hash ? positions.get(hash) : 0;
   shown = hash;
+  const my = ++navId;
   current?.destroy?.();
   current = r?.page;
   document.getElementById("nav").innerHTML = TABS.map(([id, label, icon]) =>
     `<a href="#/${id}" class="${r?.tab === id ? "on" : ""}" aria-label="${label}" title="${label}">${icon}${label}</a>`).join("");
   if (!r) { app.innerHTML = '<p class="msg">Page introuvable</p>'; return; }
-  app.innerHTML = '<p class="msg">Chargement…</p>';
+  // chaque navigation dessine dans son propre conteneur : un chargement en retard écrit dans un conteneur déjà retiré
+  const view = document.createElement("div");
+  view.innerHTML = '<p class="msg">Chargement…</p>';
+  app.replaceChildren(view);
   scrollTo(0, 0); app.scrollTop = 0;
   try {
-    await r.page.render(app, ...hash.match(r.re).slice(1));
-    if (back && r.tab === "activities" && shown === hash) { app.scrollTop = back; if (!app.scrollTop) scrollTo(0, back); }
+    await r.page.render(view, ...hash.match(r.re).slice(1));
+    if (my !== navId) return;
+    if (back && r.tab === "activities") { app.scrollTop = back; if (!app.scrollTop) scrollTo(0, back); }
   } catch (e) {
+    if (my !== navId) return;
     console.error(e);
-    app.innerHTML = `<p class="msg err">${e.message}</p>`;
+    view.innerHTML = `<p class="msg err">${esc(e.message)}</p>`;
   }
 }
 

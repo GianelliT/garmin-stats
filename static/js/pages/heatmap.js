@@ -34,7 +34,7 @@ export async function render(el) {
   el.innerHTML = `<header class="page"><div><h1>Carte</h1><p id="n" class="sub"></p></div><div id="f"></div></header>
     <div class="bigmap"><div id="map" class="map"></div>
       <div class="mapbtns"><button class="btn" id="main">Zone principale</button><button class="btn" id="all">Tout voir</button></div></div>`;
-  map = osmMap("map", { preferCanvas: true });
+  map = osmMap(el.querySelector("#map"), { preferCanvas: true });
   const group = L.featureGroup().addTo(map);
   const dots = L.featureGroup().addTo(map);   // ajouté après : les pastilles passent au-dessus des traits
   let shown = [];

@@ -1,8 +1,8 @@
-// Sur téléphone, les pages longues (Aperçu, VDOT) sont découpées en rubriques.
-const DASH = [["Résumé", ["week", "fit"]], ["Progrès", ["volume", "pace", "load", "cum", "year", "catvol", "catsplit"]],
+// Sur téléphone, les pages longues (Aperçu, Allures) sont découpées en rubriques.
+const DASH = [["Résumé", ["week", "fit"]], ["Progrès", ["volume", "pace", "cum", "year", "catvol", "catsplit"]],
   ["Records", ["rec", "podium"]], ["Habitudes", ["cal", "dist", "dow", "hour", "places"]]];
 const app = document.getElementById("app");
-const current = { dash: 0, vdot: 0, serie: 0, cats: 2 };
+const current = { dash: 0, allures: 0, serie: 0, cats: 2 };
 
 function tabs(key, labels, cards, group) {
   const bar = document.createElement("div");
@@ -47,8 +47,8 @@ function build() {
     const cards = [app.querySelector("#evo"), app.querySelector("#rep, #repbox"), app.querySelector("#tbl")].filter(Boolean).map(e => e.closest(".card"));
     tabs("serie", cards.length === 3 ? ["Évolution", "Répétitions", "Séances"] : ["Évolution", "Séances"], cards, (c, n) => n);
   } else if (app.querySelector(".vd-fields")) {
-    // convertisseur + chiffres clés, équivalents, allures, tables
-    tabs("vdot", ["Calculer", "Équivalents", "Allures", "Tables"], [...app.querySelector(".grid").children], (c, n) => [0, 0, 1, 2, 3][n]);
+    // convertisseur, prédictions de la montre, tables
+    tabs("allures", ["Calculer", "Montre", "Tables"], [...app.querySelector(".grid").children], (c, n) => n);
   }
 }
 new MutationObserver(build).observe(app, { childList: true, subtree: true });

@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { axis, mk } from "../charts.js";
+import { axis, mk, timeSteps } from "../charts.js";
 import { catPills, css, dateFr, esc, fr, isSpeed, mmss, pace, typeLabel } from "../format.js";
 import { osmMap } from "../map.js";
 
@@ -195,7 +195,7 @@ export async function render(el, idsParam) {
     charts: [{ h: 250, title: speed ? "Vitesse par répétition" : "Allure par répétition", build: (c, avg) => fastChart(c, S, speed, avg) },
       ...(S.some(a => a.rests?.length) ? [{ h: 130, title: "Récupération entre répétitions", build: c => restChart(c, S) }] : [])] });
   if (bothTracks) views.push({ label: "Courbes", charts: [
-    { h: 170, title: speed ? "Vitesse" : "Allure", build: c => lineChart(c, S, "spd", paceOf, { reverse: !speed, ticks: { callback: v => speed ? v : mmss(v) } }, v => speed ? fr(v, 1) + " km/h" : mmss(v) + "/km", false) },
+    { h: 170, title: speed ? "Vitesse" : "Allure", build: c => lineChart(c, S, "spd", paceOf, { reverse: !speed, afterBuildTicks: speed ? undefined : timeSteps, ticks: { callback: v => speed ? v : mmss(v) } }, v => speed ? fr(v, 1) + " km/h" : mmss(v) + "/km", false) },
     { h: 120, title: "Fréquence cardiaque", build: c => lineChart(c, S, "hr", v => v, {}, v => Math.round(v) + " bpm", false) },
     { h: 110, title: "Altitude", build: c => lineChart(c, S, "alt", v => v, {}, v => Math.round(v) + " m") }] });
   if (!S.every(hasFast)) {      // pour des séances de répétitions, l'onglet « Répétitions » remplace le détail par km ou par tour
@@ -222,7 +222,7 @@ export async function render(el, idsParam) {
   el.querySelectorAll(".cmp-list .x").forEach(b => { b.onclick = () => { const r = rest(+b.dataset.id); location.hash = r.length > 1 ? `#/compare/${r.join("/")}` : r.length ? `#/compare/${r[0]}` : "#/activities"; }; });
 
   if (hasMap) {
-    map = osmMap("map");
+    map = osmMap(el.querySelector("#map"));
     const g = L.featureGroup().addTo(map);
     S.forEach((a, i) => { const r = route(a.track); if (r.length > 1) {
       L.polyline(r, { color: css("--surface"), weight: 8, opacity: .9 }).addTo(g);

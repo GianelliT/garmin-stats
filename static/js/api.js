@@ -2,10 +2,12 @@ const cache = new Map();
 
 function cached(key, request) {
   if (!cache.has(key)) {
-    cache.set(key, request().then(r => {
+    const p = request().then(r => {
       if (!r.ok) throw new Error(`${key.slice(0, 60)} → HTTP ${r.status}`);
       return r.json();
-    }));
+    });
+    cache.set(key, p);
+    p.catch(() => { if (cache.get(key) === p) cache.delete(key); });   // un échec passager (Wi-Fi, serveur relancé) sera réessayé
   }
   return cache.get(key);
 }

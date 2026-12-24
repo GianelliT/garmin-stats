@@ -36,6 +36,7 @@ export function setup() {
   D.animations.colors = false;   // les dégradés (CanvasGradient) ne sont pas interpolables
   D.elements.bar.borderRadius = 6;
   D.elements.line.tension = 0.35; D.elements.line.borderWidth = 2.5; D.elements.line.capBezierPoints = true;
+  D.elements.line.cubicInterpolationMode = "monotone";   // une courbe lissée ne dépasse jamais les valeurs réelles
   D.elements.point.radius = 0; D.elements.point.hoverRadius = 5; D.elements.point.hitRadius = 14; D.elements.point.hoverBorderWidth = 2;
   D.interaction = { mode: "index", intersect: false };
   D.plugins.legend.display = false;
@@ -56,6 +57,15 @@ export const axis = {
   y: (o = {}) => merge({ beginAtZero: true, border: { display: false }, afterFit: s => { const w = o.width ?? 44; s.width = narrow() ? Math.max(30, w - 12) : w; },
     grid: { color: css("--line"), drawTicks: false }, ticks: { maxTicksLimit: 5, padding: narrow() ? 6 : 10, includeBounds: false } }, o),
 };
+
+/** Graduations « rondes » pour un axe en secondes (allures, temps de course) : 4:30, 4:45, 5:00… À passer en `afterBuildTicks`. */
+export function timeSteps(scale) {
+  const span = scale.max - scale.min;
+  const step = [1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600, 900, 1800, 3600].find(s => span / s <= 5) || 7200;
+  const ticks = [];
+  for (let v = Math.ceil(scale.min / step) * step; v <= scale.max; v += step) ticks.push({ value: v });
+  if (ticks.length > 1) scale.ticks = ticks;
+}
 
 const day = s => new Date((s.length === 7 ? s + "-01" : s) + "T12:00");
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];

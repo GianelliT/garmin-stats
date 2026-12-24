@@ -1,4 +1,4 @@
-import { CATS, FAMILIES, esc, typeLabel } from "./format.js";
+import { CATS, FAMILIES, WITH_SUB, esc, typeLabel } from "./format.js";
 
 const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* stockage indisponible */ } } };
 /** Sport et période choisis : conservés d'une page à l'autre et d'une visite à l'autre. La course est le sport par défaut. */
@@ -57,10 +57,10 @@ export function filterBar(el, activities, onChange, { search = true, period = tr
   const types = [...new Set(inFam.map(a => a.type))].sort();
   const subCount = {};      // précisions utilisées (10 km, 10x400…), les plus fréquentes d'abord
   inFam.forEach(a => (a.subtags || []).forEach(t => { const k = a.category + "|" + t; subCount[k] = (subCount[k] || 0) + 1; }));
-  const subOptions = ["course", "seance"].map(c => [c, Object.keys(subCount).filter(k => k.startsWith(c + "|")).sort((x, y) => subCount[y] - subCount[x]).map(k => [k.slice(c.length + 1), subCount[k]])]).filter(g => g[1].length);
+  const subOptions = WITH_SUB.map(c => [c, Object.keys(subCount).filter(k => k.startsWith(c + "|")).sort((x, y) => subCount[y] - subCount[x]).map(k => [k.slice(c.length + 1), subCount[k]])]).filter(g => g[1].length);
   const hasCats = !fam || fam === "run";
   const uniq = k => [...new Set(inFam.map(a => a[k]).filter(Boolean))].sort();
-  const sel = (name, items) => `<select name="${name}">${items.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>`;
+  const sel = (name, items) => `<select name="${name}">${items.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>`;
   const range = (n, label, unit) => `<label>${label} (${unit})<span><input name="${n}min" type="number" min="0" placeholder="min"><input name="${n}max" type="number" min="0" placeholder="max"></span></label>`;
   const periods = [["30", "30 derniers jours"], ["90", "3 derniers mois"], ["365", "12 derniers mois"], ["ytd", "Cette année"], ["all", "Depuis le début"], ...years.map(y => [y, y])];
   el.innerHTML = `<div class="fbar">${search ? '<input name="q" type="search" placeholder="Rechercher (nom, note, tag)">' : ""}

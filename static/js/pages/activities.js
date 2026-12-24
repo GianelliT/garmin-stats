@@ -63,7 +63,7 @@ const card = (a, poly, showTag) => {
   const [pv, pu] = paceParts(a), where = [typeLabel(a.type), a.city || a.region].filter(Boolean).join(" · ");
   return `<a class="act" href="#/activity/${a.id}" style="--route:${familyColor(a.family)}"><div class="thumb">${preview(poly)}
     ${showTag ? `<span class="tag"><i></i>${familyLabel(a.family)}</span>` : ""}</div>
-  <div class="act-b"><div class="act-t"><h3>${esc(a.name || typeLabel(a.type))}</h3><p>${dateShort(a.date)} · ${a.start_local.slice(11, 16)} · ${where}</p></div>
+  <div class="act-b"><div class="act-t"><h3>${esc(a.name || typeLabel(a.type))}</h3><p>${dateShort(a.date)} · ${a.start_local.slice(11, 16)} · ${esc(where)}</p></div>
     <dl class="m3"><div><dt>Distance</dt><dd>${fr((a.distance_m || 0) / 1000, 2)}<small>km</small></dd></div>
       <div><dt>Durée</dt><dd>${mmss(a.duration_s)}</dd></div>
       <div><dt>${paceLabel(a.type)}</dt><dd>${pv}<small>${pu}</small></dd></div></dl>${tagChips(a)}</div></a>`;

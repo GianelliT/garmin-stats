@@ -1,9 +1,10 @@
 import { api } from "../api.js";
-import { alpha, axis, mk } from "../charts.js";
+import { alpha, axis, mk, timeSteps } from "../charts.js";
 import { CATS, SUB_HINT, WITH_SUB, catPills, css, dateFr, dateShort, esc, fr, isSpeed, mmss, serieHref } from "../format.js";
 import { presetFilter, store } from "../filters.js";
 
 const MAX = 5;   // séances comparables d'un coup
+const LAST = 8;  // séances superposées par défaut : au-delà, les courbes deviennent illisibles
 let charts = [];
 export function destroy() { charts.forEach(c => c.destroy()); charts = []; }
 
@@ -155,7 +156,7 @@ export async function render(el, cat, subParam) {
         <div class="kpi"><div><dd class="${delta == null || stable ? "" : delta < 0 ? "good" : "bad"}">${deltaTxt || "–"}</dd><dt>Depuis la première séance</dt></div><span class="d">${delta == null ? "Il faut au moins 2 séances" : stable ? "Stable" : delta < 0 ? "Vous allez plus vite" : "Plus lent qu'au début"}</span></div>
       </dl></section>
       <section class="card c${avgOnly ? 12 : 6}"><header class="card-h"><div><h3>Évolution</h3><p class="sub">${label} à chaque séance · cliquez un point pour l'ouvrir</p></div></header><div class="chart"><canvas id="evo"></canvas></div></section>
-      ${avgOnly ? "" : `<section class="card c6"><header class="card-h"><div><h3>${repTitle}</h3><p class="sub" id="repsub"></p></div><div class="seg" id="mode" ${hasEff ? "" : "hidden"}><button data-m="fast">Tours rapides</button><button data-m="all">Tous les tours</button></div></header><div class="chart" id="repbox"><canvas id="rep"></canvas></div></section>`}
+      ${avgOnly ? "" : `<section class="card c6"><header class="card-h"><div><h3>${repTitle}</h3><p class="sub" id="repsub"></p></div><div class="actions"><div class="seg" id="last" ${S.length > LAST ? "" : "hidden"}><button data-n="${LAST}">${LAST} dernières</button><button data-n="all">Toutes</button></div><div class="seg" id="mode" ${hasEff ? "" : "hidden"}><button data-m="fast">Tours rapides</button><button data-m="all">Tous les tours</button></div></div></header><div class="chart" id="repbox"><canvas id="rep"></canvas></div></section>`}
       <section class="card flush c12" id="tbl"></section>
     </div>`;
 
@@ -167,35 +168,42 @@ export async function render(el, cat, subParam) {
   charts.push(mk(el.querySelector("#evo"), { type: "line", data: { labels: dates, datasets: [{ data: evo, tension: 0.15, borderColor: ac, backgroundColor: ac, pointRadius: 5, pointHoverRadius: 7, pointBorderColor: css("--surface"), pointBorderWidth: 2, spanGaps: true }] },
     options: { onClick: (_, els) => { if (els.length) location.hash = `#/activity/${S[els[0].index].id}`; },
       onHover: (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; },
-      scales: { x: axis.x({ ticks: { maxTicksLimit: 8 } }), y: axis.y({ beginAtZero: false, reverse: !speed, width: 52, min: mid - span * 0.75, max: mid + span * 0.75, ticks: { callback: v => speed ? fr(v, 0) : mmss(v) } }) },
+      scales: { x: axis.x({ ticks: { maxTicksLimit: 8 } }), y: axis.y({ beginAtZero: false, reverse: !speed, width: 52, min: mid - span * 0.75, max: mid + span * 0.75, afterBuildTicks: speed ? undefined : timeSteps, ticks: { callback: v => speed ? fr(v, 0) : mmss(v) } }) },
       plugins: { tooltip: { displayColors: false, callbacks: { title: i => `${dateFr(S[i[0].dataIndex].date)} · ${S[i[0].dataIndex].name}`, label: c => fmt(c.raw) + withTime(S[c.dataIndex]),
         afterLabel: c => { const s = S[c.dataIndex]; return [focusHr(s) ? `FC ${focusHr(s)} bpm` : "", s.note ? `« ${s.note.slice(0, 80)}${s.note.length > 80 ? "…" : ""} »` : ""].filter(Boolean); } } } } } }));
 
   if (!avgOnly) {
     // une ligne par séance, plus foncée quand elle est récente : tours (séance) ou kilomètres (course)
     const items = s => splitMode ? s.splits : s.laps, withItems = S.filter(s => items(s).length);
-    const unit = splitMode ? "Km" : "Tour";
-    const drawReps = view => {
+    let every = false, view = hasEff ? "fast" : "all";
+    const drawReps = () => {
+      const list = every ? withItems : withItems.slice(-LAST);
       charts.filter(c => c.canvas.id === "rep").forEach(c => { c.destroy(); charts = charts.filter(x => x !== c); });
       const box = el.querySelector("#repbox");
       if (!withItems.length) { box.innerHTML = `<div class="empty">${splitMode ? "Pas de kilomètres enregistrés pour ces séances." : "Pas de tours enregistrés pour ces séances."}</div>`; el.querySelector("#repsub").textContent = ""; return; }
       box.innerHTML = '<canvas id="rep"></canvas>';
       const pick = s => splitMode ? s.splits.map(x => x.s > 0 ? toVal(x.s) : null)
         : (view === "fast" && hasEff ? s.laps.filter(l => s.fast.includes(l.n)) : s.laps).map(l => l.spd > 0 ? toVal(1000 / l.spd) : null);
-      const sets = withItems.map(pick), n = Math.max(...sets.map(x => x.length), 1), k = withItems.length, word = splitMode ? "Kilomètre" : view === "fast" && hasEff ? "Répétition" : "Tour";
+      const sets = list.map(pick), n = Math.max(...sets.map(x => x.length), 1), k = list.length, word = splitMode ? "Kilomètre" : view === "fast" && hasEff ? "Répétition" : "Tour";
       el.querySelector("#repsub").textContent = `${word} n° en abscisse · plus la ligne est foncée, plus la séance est récente`;
-      charts.push(mk(box.querySelector("canvas"), { type: "line", data: { labels: Array.from({ length: n }, (_, i) => i + 1), datasets: withItems.map((s, i) => {
+      charts.push(mk(box.querySelector("canvas"), { type: "line", data: { labels: Array.from({ length: n }, (_, i) => i + 1), datasets: list.map((s, i) => {
           const r = k === 1 ? 1 : i / (k - 1);
           return { label: `${dateFr(s.date)} · ${s.name}`, data: sets[i], borderColor: alpha(ac, 0.22 + 0.78 * r), backgroundColor: alpha(ac, 0.22 + 0.78 * r), borderWidth: 1.5 + 1.8 * r, pointRadius: 2.5 + 1.5 * r, pointHoverRadius: 6, tension: 0.15, spanGaps: true };
         }) },
         options: { interaction: { mode: "nearest", intersect: false },
-          scales: { x: axis.x({ ticks: { maxTicksLimit: 12 } }), y: axis.y({ beginAtZero: false, reverse: !speed, width: 52, ticks: { callback: v => speed ? fr(v, 0) : mmss(v) } }) },
+          scales: { x: axis.x({ ticks: { maxTicksLimit: 12 } }), y: axis.y({ beginAtZero: false, reverse: !speed, width: 52, afterBuildTicks: speed ? undefined : timeSteps, ticks: { callback: v => speed ? fr(v, 0) : mmss(v) } }) },
           plugins: { tooltip: { callbacks: { title: i => `${word} ${i[0].label}`, label: c => ` ${c.dataset.label} : ${fmt(c.raw)}` } } } } }));
     };
     const segBtns = [...el.querySelectorAll("#mode button")];
-    const setMode = m => { segBtns.forEach(b => b.classList.toggle("on", b.dataset.m === m)); drawReps(m); };
-    segBtns.forEach(b => { b.onclick = () => setMode(b.dataset.m); });
-    setMode(hasEff ? "fast" : "all");
+    const lastBtns = [...el.querySelectorAll("#last button")];
+    const paint = () => {
+      segBtns.forEach(b => b.classList.toggle("on", b.dataset.m === view));
+      lastBtns.forEach(b => b.classList.toggle("on", (b.dataset.n === "all") === every));
+      drawReps();
+    };
+    segBtns.forEach(b => { b.onclick = () => { view = b.dataset.m; paint(); }; });
+    lastBtns.forEach(b => { b.onclick = () => { every = b.dataset.n === "all"; paint(); }; });
+    paint();
   }
 
   // tableau triable + sélection de 2 à 5 séances à comparer

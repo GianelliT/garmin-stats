@@ -1,3 +1,4 @@
+import gzip
 import inspect
 import json
 import os
@@ -5,19 +6,17 @@ import re
 import sqlite3
 import subprocess
 import sys
-
+import threading
+from contextlib import closing
 from pathlib import Path
 
 import pandas as pd
 from flask import Flask, abort, jsonify, request, send_from_directory
 
-import fitness
-import stats
-import syncer
-from contextlib import closing
-
 import series
+import stats
 import suggest
+import syncer
 from db import DB_PATH, ensure_fitness, ensure_meta, ensure_places, ensure_tracks, place_key
 from sports import family
 
@@ -25,17 +24,17 @@ app = Flask(__name__, static_folder="static")
 
 # nom de l'URL -> fonction de stats.py (ajouter une stat = une ligne ici)
 STATS = {
-    "summary": stats.summary, "efforts": stats.efforts, "fitness_history": fitness.estimate_history, "pace": stats.pace_monthly, "current_week": stats.current_week, "sports": stats.sports,
+    "summary": stats.summary, "efforts": stats.efforts, "pace": stats.pace_monthly, "current_week": stats.current_week, "sports": stats.sports,
     "weekday": stats.weekday, "hour_of_day": stats.hour_of_day, "weekly": stats.weekly,
     "monthly": stats.monthly, "hours": stats.hours_monthly, "cumulative": stats.cumulative,
     "yearly": stats.yearly, "countries": stats.countries, "regions": stats.regions, "calendar": stats.calendar, "distances": stats.distances,
     "streaks": stats.streaks, "best_efforts": stats.best_efforts, "podium": stats.podium,
-    "load": fitness.load, "fitness": fitness.estimate, "category_volume": stats.category_volume, "category_split": stats.category_split,
+    "category_volume": stats.category_volume, "category_split": stats.category_split,
 }
 # champs du JSON brut de l'activité utilisés par les stats
 RAW = {**{f"z{i}": f"hrTimeInZone_{i}" for i in range(1, 6)},
        **{f"best_{d}": f"fastestSplit_{d}" for d in (1000, 5000, 10000, 21098)}}
-_cache = {}
+_cache, _cache_lock = {}, threading.Lock()
 TRACKS_SCRIPT = Path(__file__).parent / "download_tracks.py"
 
 
@@ -113,38 +112,66 @@ def fast_km_by_activity():
 
 
 def load_df():
-    """Toutes les activités en DataFrame (mis en cache tant que la base ne change pas)."""
-    m = os.path.getmtime(DB_PATH)
-    if _cache.get("m") != m:
-        df = pd.DataFrame(q("SELECT a.activity_id AS id, a.start_local, COALESCE(NULLIF(m.name, ''), a.name) AS name, a.type, "
-                            "a.distance_m, a.duration_s, a.elevation_m, a.avg_hr, m.category, a.raw FROM activities a "
-                            "LEFT JOIN activity_meta m ON m.activity_id = a.activity_id"),
-                          columns=["id", "start_local", "name", "type", "distance_m", "duration_s",
-                                   "elevation_m", "avg_hr", "category", "raw"])
-        raw = df.pop("raw").map(lambda s: json.loads(s or "{}"))
-        for col, key in RAW.items():
-            df[col] = pd.to_numeric(raw.map(lambda r, k=key: r.get(k)), errors="coerce")
-        lat = pd.to_numeric(raw.map(lambda r: r.get("startLatitude")), errors="coerce")
-        lon = pd.to_numeric(raw.map(lambda r: r.get("startLongitude")), errors="coerce")
-        df["place_key"] = [place_key(a, b) if pd.notna(a) and pd.notna(b) else None for a, b in zip(lat, lon)]
-        df["date"] = pd.to_datetime(df["start_local"].str[:10])
-        df["hour"] = pd.to_numeric(df["start_local"].str[11:13], errors="coerce").fillna(0).astype(int)
-        df["family"] = df["type"].map(family)
-        df["km"] = df["distance_m"].fillna(0) / 1000
-        df["fast_km"] = df["id"].map(fast_km_by_activity()).fillna(0.0)     # séances : km des seuls tours rapides (voir series.py)
-        df["duration_s"] = df["duration_s"].fillna(0)
-        df["elevation_m"] = df["elevation_m"].fillna(0)
-        places = pd.DataFrame(q("SELECT key AS place_key, country, region, city FROM places"),
-                              columns=["place_key", "country", "region", "city"])
-        df = df.merge(places, on="place_key", how="left")
-        _cache.update(m=m, df=df)
-    return _cache["df"]
+    """Toutes les activités en DataFrame (mis en cache tant que la base ne change pas).
+    Le verrou évite que les statistiques demandées en même temps par l'Aperçu reconstruisent chacune le tableau."""
+    with _cache_lock:
+        m = os.path.getmtime(DB_PATH)
+        if _cache.get("m") != m:
+            _cache.update(m=m, df=_read_df())
+        return _cache["df"]
+
+
+def _read_df():
+    df = pd.DataFrame(q("SELECT a.activity_id AS id, a.start_local, COALESCE(NULLIF(m.name, ''), a.name) AS name, a.type, "
+                        "a.distance_m, a.duration_s, a.elevation_m, a.avg_hr, m.category, a.raw FROM activities a "
+                        "LEFT JOIN activity_meta m ON m.activity_id = a.activity_id"),
+                      columns=["id", "start_local", "name", "type", "distance_m", "duration_s",
+                               "elevation_m", "avg_hr", "category", "raw"])
+    raw = df.pop("raw").map(lambda s: json.loads(s or "{}"))
+    for col, key in RAW.items():
+        df[col] = pd.to_numeric(raw.map(lambda r, k=key: r.get(k)), errors="coerce")
+    lat = pd.to_numeric(raw.map(lambda r: r.get("startLatitude")), errors="coerce")
+    lon = pd.to_numeric(raw.map(lambda r: r.get("startLongitude")), errors="coerce")
+    df["place_key"] = [place_key(a, b) if pd.notna(a) and pd.notna(b) else None for a, b in zip(lat, lon)]
+    df["date"] = pd.to_datetime(df["start_local"].str[:10])
+    df["hour"] = pd.to_numeric(df["start_local"].str[11:13], errors="coerce").fillna(0).astype(int)
+    df["family"] = df["type"].map(family)
+    df["km"] = df["distance_m"].fillna(0) / 1000
+    df["fast_km"] = df["id"].map(fast_km_by_activity()).fillna(0.0)     # séances : km des seuls tours rapides (voir series.py)
+    df["duration_s"] = df["duration_s"].fillna(0)
+    df["elevation_m"] = df["elevation_m"].fillna(0)
+    places = pd.DataFrame(q("SELECT key AS place_key, country, region, city FROM places"),
+                          columns=["place_key", "country", "region", "city"])
+    df = df.merge(places, on="place_key", how="left")
+    return df
 
 
 def carto_key():
     """Clé gratuite CARTO (carto.com/basemaps/apikey) : variable CARTO_API_KEY ou ~/.config/garmin/carto-api-key."""
     f = Path.home() / ".config" / "garmin" / "carto-api-key"
     return os.environ.get("CARTO_API_KEY", "").strip() or (f.read_text().strip() if f.exists() else "")
+
+
+COMPRESSIBLE = ("application/json", "application/javascript", "application/manifest+json", "text/")
+
+
+@app.after_request
+def compress(r):
+    """Compresse le JSON et les fichiers texte : les tracés et les listes pèsent plusieurs fois moins sur le Wi-Fi ou la 4G."""
+    if r.status_code != 200 or "Content-Encoding" in r.headers or not (r.mimetype or "").startswith(COMPRESSIBLE):
+        return r
+    r.vary.add("Accept-Encoding")
+    if not request.accept_encodings["gzip"]:
+        return r
+    r.direct_passthrough = False        # les fichiers statiques sont sinon envoyés sans être lus
+    data = r.get_data()
+    if len(data) >= 1024:
+        r.set_data(gzip.compress(data, compresslevel=5))
+        r.headers["Content-Encoding"] = "gzip"
+        tag, _ = r.get_etag()
+        if tag:
+            r.set_etag(tag, weak=True)
+    return r
 
 
 @app.get("/api/config")

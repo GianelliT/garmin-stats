@@ -1,6 +1,6 @@
 import { repsCard, destroyReps } from "./reps.js";
 import { api } from "../api.js";
-import { alpha, axis, fade, mk } from "../charts.js";
+import { alpha, axis, fade, mk, timeSteps } from "../charts.js";
 import { CATS, SUB_HINT, WITH_SUB, catPills, serieHref, css, dateLong, esc, familyColor, fr, isSpeed, mmss, paceLabel, paceParts, ramp, speedParts, speedText, typeLabel } from "../format.js";
 import { osmMap } from "../map.js";
 
@@ -109,7 +109,7 @@ function metricCharts(box, a, T, color) {
   const lo = pct(pv, .03), hi = pct(pv, .97), pad = (hi - lo) * .08;
   const alt = T.alt.filter(v => v != null), gain = alt.reduce((g, v, i) => i && v > alt[i - 1] ? g + v - alt[i - 1] : g, 0);
   const defs = [
-    has("spd") && { label: paceLabel(a.type), color, data: pv, reverse: !speed, min: lo - pad, max: hi + pad,
+    has("spd") && { label: paceLabel(a.type), color, data: pv, reverse: !speed, steps: speed ? undefined : timeSteps, min: lo - pad, max: hi + pad,
       tick: v => speed ? v : mmss(v), fmt: v => speed ? `${fr(v, 1)} km/h` : `${mmss(v)}/km`, sub: `moyenne ${speedText(a.distance_m / a.duration_s, a.type)}` },
     has("hr") && { label: "Fréquence cardiaque", color: css("--hr"), data: smooth(T.hr, 2), tick: v => Math.round(v), fmt: v => `${Math.round(v)} bpm`, sub: `moyenne ${Math.round(avg("hr"))} · max ${Math.max(...T.hr.filter(v => v != null))} bpm` },
     has("alt") && { label: "Altitude", color: css("--elev"), data: T.alt, fill: true, tick: v => Math.round(v), fmt: v => `${Math.round(v)} m`, sub: `+${Math.round(a.elevation_m || gain)} m de dénivelé` },
@@ -137,7 +137,7 @@ function metricCharts(box, a, T, color) {
     const c = mk(cv, { type: "line", plugins: [crosshair], data: { labels, datasets: [{ data: d.data, borderColor: d.color, borderWidth: 2, spanGaps: true, fill: !!d.fill, backgroundColor: d.fill ? fade(d.color, .28) : undefined, tension: .25 }] },
       options: { onHover: (_, els, chart) => { if (els.length) move(chart, els[0].index); },
         scales: { x: axis.x({ ticks: { display: last, maxTicksLimit: 8, callback(v) { return fr(+this.getLabelForValue(v), 1) + " km"; } } }),
-          y: axis.y({ beginAtZero: false, reverse: !!d.reverse, min: d.min, max: d.max, width: 52, ticks: { maxTicksLimit: 4, callback: d.tick } }) },
+          y: axis.y({ beginAtZero: false, reverse: !!d.reverse, min: d.min, max: d.max, width: 52, afterBuildTicks: d.steps, ticks: { maxTicksLimit: 4, callback: d.tick } }) },
         plugins: { tooltip: { displayColors: false, callbacks: { title: it => fr(+labels[it[0].dataIndex], 2) + " km", label: x => d.fmt(x.raw) } } } } });
     cv.addEventListener("mouseleave", clear);
     all.push(c); charts.push(c);
@@ -343,7 +343,7 @@ function wireTabs(el) {
       if (!el.querySelector(".sel")) map.fitBounds(bounds);
     });
   };
-  const go = k => { const stuck = bar.getBoundingClientRect().top <= el.getBoundingClientRect().top + 1; show(k); if (stuck) grid.scrollIntoView(); };
+  const go = k => { const stuck = bar.getBoundingClientRect().top <= document.getElementById("app").getBoundingClientRect().top + 1; show(k); if (stuck) grid.scrollIntoView(); };
   bar.onclick = e => { const b = e.target.closest("button"); if (b) go(b.dataset.k); };
   let x = null, y;
   grid.addEventListener("touchstart", e => {      // pas de balayage sur la carte, les courbes ou un tableau qui défile
@@ -391,7 +391,7 @@ export async function render(el, id) {
 
   const say = saver(el); wireTitle(el, a); if (meta.family === "run") wireCategory(el, a, say); else el.querySelector("#tagline").remove(); wireNote(el, a, say); wireReload(el, a);
   if (gps) {
-    map = osmMap("map", { scrollWheelZoom: false }); drawRoute(T);
+    map = osmMap(el.querySelector("#map"), { scrollWheelZoom: false }); drawRoute(T);
     el.querySelector("#fit").onclick = () => { hl.clearLayers(); el.querySelectorAll(".sel").forEach(r => r.classList.remove("sel")); map.fitBounds(bounds); };
     map.on("click", () => map.scrollWheelZoom.enable());
   }

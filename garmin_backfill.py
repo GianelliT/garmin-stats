@@ -1,6 +1,6 @@
 """Récupère tout l'historique VO2max et prédictions de course (5 km, 10 km, semi, marathon) de Garmin Connect.
 
-Contrairement à connect_sync.py (qui ne remonte que 2 ans la première fois, puis 14 jours), cette fonction
+Contrairement à connect_sync.py (qui ne remonte que 2 ans la première fois, puis depuis la dernière valeur connue), cette fonction
 interroge TOUJOURS toute la période demandée, quel que soit le contenu actuel de garmin.db. Les valeurs sont
 enregistrées dans la table garmin_fitness : une ligne par jour, les valeurs existantes sont mises à jour, rien n'est
 supprimé et rien n'est dupliqué — on peut donc la relancer sans risque.

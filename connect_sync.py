@@ -84,6 +84,11 @@ def save(conn, day, **cols):
                      f"ON CONFLICT(date) DO UPDATE SET {','.join(f'{k}=excluded.{k}' for k in cols)}", [day, *cols.values()])
 
 
+def last_day(conn, where):
+    d = conn.execute(f"SELECT MAX(date) FROM garmin_fitness WHERE {where}").fetchone()[0]
+    return date.fromisoformat(d) if d else None
+
+
 def connect(interactive):
     try:
         from garminconnect import Garmin
@@ -108,7 +113,9 @@ def run(g):
     conn = sqlite3.connect(DB_PATH)
     ensure_fitness(conn)
     known = conn.execute("SELECT COUNT(*) FROM garmin_fitness WHERE vo2max IS NOT NULL").fetchone()[0]
-    start = today - timedelta(days=HISTORY_DAYS if known < 5 else 14)   # première fois : historique ; ensuite : 2 semaines
+    oldest = today - timedelta(days=HISTORY_DAYS)
+    # première fois : tout l'historique ; ensuite : au moins 2 semaines, et depuis la dernière valeur connue s'il s'est passé plus de temps
+    start = oldest if known < 5 else max(oldest, min(today - timedelta(days=14), last_day(conn, "vo2max IS NOT NULL")))
     got = 0
 
     cur = start
@@ -131,9 +138,17 @@ def run(g):
     last = conn.execute("SELECT date, vo2max FROM garmin_fitness WHERE vo2max IS NOT NULL ORDER BY date DESC LIMIT 1").fetchone()
     print(f"  VO2max : {last[1]:.1f} ({last[0]})" if last else "  VO2max : aucune valeur (votre montre n'en fournit peut-être pas)", flush=True)
 
-    known_race = conn.execute("SELECT COUNT(*) FROM garmin_fitness WHERE t5k IS NOT NULL OR t10k IS NOT NULL").fetchone()[0]
+    has_race = "t5k IS NOT NULL OR t10k IS NOT NULL"
+    known_race = conn.execute(f"SELECT COUNT(*) FROM garmin_fitness WHERE {has_race}").fetchone()[0]
+    windows = []
     if known_race < 30:      # première fois : historique des prédictions (jour par jour la dernière année, mois par mois l'année d'avant)
-        for lo, hi, kind in ((today - timedelta(days=360), today, "daily"), (today - timedelta(days=720), today - timedelta(days=361), "monthly")):
+        windows = [(today - timedelta(days=360), today, "daily"), (today - timedelta(days=720), today - timedelta(days=361), "monthly")]
+    else:                    # ensuite : les jours manqués depuis la dernière synchro
+        since = last_day(conn, has_race)
+        if (today - since).days > 1:
+            windows = [(max(since, today - timedelta(days=360)), today, "daily")]
+    if windows:
+        for lo, hi, kind in windows:
             try:
                 for day, times in parse_race_history(g.get_race_predictions(lo.isoformat(), hi.isoformat(), kind)).items():
                     save(conn, day, **times)

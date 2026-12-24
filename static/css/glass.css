@@ -6,7 +6,8 @@
 @media(prefers-color-scheme:dark){:root{--rim:rgba(255,255,255,.09);--edge:rgba(255,255,255,.09)}}
 
 .btn.pri{background:var(--ac);box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
-.logo{background:var(--ac)}
+.logo{background:#f3f7fa}
+.logo img{display:block;width:88%;height:88%}
 .seg,.chips{box-shadow:inset 0 0 0 1px var(--edge)}
 .seg button.on,.chips button.on,.top nav a.on{box-shadow:var(--lens),0 0 0 1px var(--edge)}
 

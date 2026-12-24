@@ -54,7 +54,7 @@ export async function render(el) {
     await Promise.all(list.map(async s => {
       const card = secs.querySelector(`#w-${s.id}`);
       try {
-        const d = await api.stat(s.stat, s.scope === "none" ? null : s.scope === "sport" ? sportIds : ids);
+        const d = s.load ? await s.load() : await api.stat(s.stat, s.scope === "none" ? null : s.scope === "sport" ? sportIds : ids);
         if (my !== token || !card.isConnected) return;
         const body = card.querySelector(".body"), empty = d == null || (Array.isArray(d) ? !d.length : "labels" in d ? !d.labels.length : !Object.keys(d).length);
         if (empty && s.id !== "fit" && s.id !== "places") { body.innerHTML = '<div class="empty">Pas de données pour cette sélection.</div>'; return; }
@@ -66,7 +66,7 @@ export async function render(el) {
         if (r.aside) card.querySelector(".aside").innerHTML = r.aside;
         r.bind?.(card);
       } catch (e) {   // une carte en erreur n'empêche pas les autres de s'afficher
-        console.error(s.stat, e);
+        console.error(s.id, e);
         if (my === token && card.isConnected) card.querySelector(".body").innerHTML = `<div class="empty">Cette statistique n'a pas pu être chargée.<br>${e.message}<br>Redémarrez le serveur (python app.py).</div>`;
       }
     }));
