@@ -547,6 +547,21 @@ def activity(aid):
     return jsonify(a)
 
 
+@app.get("/api/activity-reps")
+def activity_reps():
+    """Répétitions détectées de chaque activité (« 4 × 2000 m »), pour les reconnaître dans les listes de choix."""
+    over, out = fast_overrides(), {}
+    for r in q("SELECT a.activity_id AS id, a.type, m.category, t.laps FROM activities a "
+               "LEFT JOIN activity_meta m ON m.activity_id = a.activity_id JOIN tracks t ON t.activity_id = a.activity_id"):
+        laps = json.loads(r["laps"] or "[]")
+        detect = r["category"] == "seance" or (not r["category"] and family(r["type"]) == "run")
+        fast = set(fast_for(laps, detect, over.get(r["id"])))
+        dists = sorted(l.get("dist") or 0 for l in laps if l.get("n") in fast)
+        if len(dists) >= 2:
+            out[r["id"]] = f"{len(dists)} × {round(dists[len(dists) // 2] / 10) * 10} m"
+    return jsonify(out)
+
+
 @app.get("/api/activity/<int:aid>/similar")
 def similar(aid):
     """Séances au contenu proche : mêmes répétitions, sinon même catégorie / précision et parcours comparable."""

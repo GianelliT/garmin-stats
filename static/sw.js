@@ -1,7 +1,7 @@
 /* Service worker — permet l'ouverture hors ligne de l'application (coque, scripts, styles, polices, bibliothèques).
    Les données (/api/…) ne sont JAMAIS mises en cache : elles viennent toujours du serveur.
    Servi à la racine par Flask (/sw.js) pour contrôler toute l'application. */
-const VERSION = "v2.0.1";                       // changer cette valeur force le rafraîchissement du cache chez tout le monde
+const VERSION = "v2.0.2";                       // changer cette valeur force le rafraîchissement du cache chez tout le monde
 const CACHE = `garmin-${VERSION}`;
 const SHELL = [
   "/", "/manifest.webmanifest",

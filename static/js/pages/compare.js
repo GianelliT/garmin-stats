@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { axis, mk, timeSteps } from "../charts.js";
-import { catPills, css, dateFr, esc, fr, isSpeed, mmss, pace, typeLabel } from "../format.js";
+import { CATS, catPills, css, dateFr, esc, fr, isSpeed, mmss, pace, typeLabel } from "../format.js";
 import { osmMap } from "../map.js";
 
 const MAX = 5;                                                          // nombre maximal de séances comparées
@@ -177,6 +177,16 @@ function parts(a) {
     rests: at.slice(0, -1).map((i, k) => join(l.slice(i + 1, at[k + 1]))) };
 }
 
+/** La séance telle qu'elle se lit après fusion : répétitions, allure, FC et récupérations recalculées. Inchangée sans fusion. */
+function merged(a) {
+  if (!hasFast(a) || !glued(a.id).size) return a;
+  const p = parts(a), laps = p.reps.map(r => ({ ...r, n: r.ns[0] })), sum = f => laps.reduce((s, l) => s + (f(l) || 0), 0);
+  const dist = sum(l => l.dist), moving = sum(l => l.spd > 0 ? l.dist / l.spd : 0), hrTime = sum(l => l.hr ? l.time : 0);
+  const rests = p.rests.map(r => r ? Math.round(r.time / 5) * 5 : 0);
+  return { ...a, laps, fast: laps.map(l => l.n), rests, rest_avg_s: rests.length ? rests.reduce((s, x) => s + x, 0) / rests.length : null,
+    fast_pace_s: dist > 0 ? moving / dist * 1000 : null, fast_hr: hrTime ? sum(l => l.hr * l.time) / hrTime : null };
+}
+
 const METRICS = { pace: "Allure", time: "Temps", hr: "FC", dist: "Distance", rest: "Récup." };
 
 /** Une ligne par répétition, une colonne par séance, une seule mesure à la fois. `edit` affiche les boutons de fusion. */
@@ -220,12 +230,17 @@ const route = T => T?.lat ? T.lat.map((la, i) => [la, T.lon[i]]).filter(p => p[0
 function options(S, acts) {
   S = S.map(a => ({ ...a, family: a.family || acts.find(x => x.id === a.id)?.family }));
   const used = new Set(S.map(a => a.id)), byId = new Map(acts.map(x => [x.id, x]));
-  const opt = (x, why) => `<option value="${x.id}">${dateFr(x.date)} · ${fr(x.distance_m / 1000, 1)} km · ${esc(x.name)}${why ? ` (${esc(why)})` : ""}</option>`;
+  // les tags quand il y en a, à défaut les répétitions détectées, sinon l'allure ; le nom seulement s'il a été changé à la main
+  const opt = x => {
+    const subs = (x.subtags || []).join(", "), rest = subs || REPS[x.id] || "";
+    const what = [CATS[x.category], rest || (!x.category && x.distance_m > 0 ? (isSpeed(x.type) ? fr(kmh(x), 1) + " km/h" : mmss(secPerKm(x)) + "/km") : "")].filter(Boolean).join(" · ");
+    return `<option value="${x.id}">${[dateFr(x.date), what, fr(x.distance_m / 1000, 1) + " km", x.name !== x.garmin_name ? x.name : ""].filter(Boolean).map(esc).join(" — ")}</option>`;
+  };
   const near = SIM.filter(m => byId.has(m.id) && !used.has(m.id));
   const seen = new Set(near.map(m => m.id));
   const rest = acts.filter(x => x.family === S[0].family && !used.has(x.id) && !seen.has(x.id)).sort((p, q) => q.start_local.localeCompare(p.start_local));
-  return (near.length ? `<optgroup label="Séances similaires">${near.map(m => opt(byId.get(m.id), m.why)).join("")}</optgroup>` : `<optgroup label="Aucune séance similaire trouvée"></optgroup>`)
-    + `<optgroup label="Toutes les autres, par date">${rest.map(x => opt(x)).join("")}</optgroup>`;
+  return (near.length ? `<optgroup label="Séances similaires">${near.map(m => opt(byId.get(m.id))).join("")}</optgroup>` : `<optgroup label="Aucune séance similaire trouvée"></optgroup>`)
+    + `<optgroup label="Toutes les autres, par date">${rest.map(opt).join("")}</optgroup>`;
 }
 
 /** Une seule séance : on propose d'ajouter la deuxième. */
@@ -237,12 +252,13 @@ async function picker(el, A, acts) {
   el.querySelector("#pick").onchange = e => { if (e.target.value) location.hash = `#/compare/${A.id}/${e.target.value}`; };
 }
 
-let SIM = [];
+let SIM = [], REPS = {};
 
 export async function render(el, idsParam) {
   const ids = [...new Set(idsParam.split("/").map(Number))].slice(0, MAX);
   const [S, acts] = await Promise.all([Promise.all(ids.map(id => api.activity(id))), api.activities()]);
   SIM = await fetch(`/api/activity/${ids[0]}/similar`).then(r => r.ok ? r.json() : []).catch(() => []);
+  REPS = await fetch("/api/activity-reps").then(r => r.ok ? r.json() : {}).catch(() => ({}));
   if (S.length === 1) return picker(el, S[0], acts);
   if (ui.ids !== idsParam) ui = { ids: idsParam, tab: "", avg: false };
   const speed = isSpeed(S[0].type), C = COLORS();
@@ -253,10 +269,10 @@ export async function render(el, idsParam) {
    *  `note(séance)` complète la légende, `avg` fait apparaître l'interrupteur « Afficher les moyennes ». */
   const views = [];
   if (S.some(hasFast)) views.push({ label: "Répétitions", avg: true,
-    note: a => hasFast(a) ? ` · moy. ${speed ? fr(fastKmh(a), 1) + " km/h" : mmss(a.fast_pace_s) + "/km"}${a.fast_manual ? " · réglé à la main" : ""}`
+    note: (a, m = merged(a)) => hasFast(a) ? ` · moy. ${speed ? fr(fastKmh(m), 1) + " km/h" : mmss(m.fast_pace_s) + "/km"}${a.fast_manual ? " · réglé à la main" : ""}`
       : ` · pas de tours rapides${a.laps?.length ? ` · <button type="button" class="lnk" data-tune="${a.id}">ajuster</button>` : ""}`,
-    charts: [{ h: 250, title: speed ? "Vitesse par répétition" : "Allure par répétition", build: (c, avg) => fastChart(c, S, speed, avg) },
-      ...(S.some(a => a.rests?.length) ? [{ h: 130, title: "Récupération entre répétitions", build: c => restChart(c, S) }] : [])] });
+    get charts() { const M = S.map(merged); return [{ h: 250, title: speed ? "Vitesse par répétition" : "Allure par répétition", build: (c, avg) => fastChart(c, M, speed, avg) },
+      ...(M.some(a => a.rests?.some(x => x > 0)) ? [{ h: 130, title: "Récupération entre répétitions", build: c => restChart(c, M) }] : [])]; } });
   if (bothTracks) views.push({ label: "Courbes", charts: [
     { h: 170, title: speed ? "Vitesse" : "Allure", build: c => lineChart(c, S, "spd", paceOf, { reverse: !speed, afterBuildTicks: speed ? undefined : timeSteps, ticks: { callback: v => speed ? v : mmss(v) } }, v => speed ? fr(v, 1) + " km/h" : mmss(v) + "/km", false) },
     { h: 120, title: "Fréquence cardiaque", build: c => lineChart(c, S, "hr", v => v, {}, v => Math.round(v) + " bpm", false) },
@@ -274,7 +290,7 @@ export async function render(el, idsParam) {
       <ul class="cmp-list">${S.map((a, i) => pill(a, i, true)).join("")}</ul></header>
     <section class="card cmp-fast" id="fastpanel" hidden></section>
     <div class="grid">
-      <section class="card c${hasMap ? 7 : 12}"><header class="card-h"><div><h3>En chiffres</h3><p class="sub">${S.length === 2 ? "Écart = B moins A, en vert quand B est plus rapide" : "La meilleure valeur de chaque ligne est en vert"}</p></div></header><div class="scroll tblwrap">${table(S)}</div></section>
+      <section class="card c${hasMap ? 7 : 12}"><header class="card-h"><div><h3>En chiffres</h3><p class="sub">${S.length === 2 ? "Écart = B moins A, en vert quand B est plus rapide" : "La meilleure valeur de chaque ligne est en vert"}</p></div></header><div class="scroll tblwrap">${table(S.map(merged))}</div></section>
       ${hasMap ? `<section class="card flush cmp-map c5"><div id="map" class="map"></div><div class="cmp-key">${key}</div></section>` : ""}
       ${views.length ? `<section class="card c12 cmp-chart"><header class="card-h">${views.length > 1 ? `<div class="seg">${views.map(v => `<button>${v.label}</button>`).join("")}</div>` : `<h3>${views[0].label}</h3>`}
         <label class="chk" id="avgwrap" hidden><input type="checkbox" id="avg">Afficher les moyennes</label></header>
@@ -351,6 +367,7 @@ export async function render(el, idsParam) {
     b.dataset.ns.split(",").forEach(x => b.dataset.merge != null ? set.add(+x) : set.delete(+x));
     saveGlued(a.id, set);
     drawLaps();
+    el.querySelector(".tblwrap").innerHTML = table(S.map(merged));
     redraw();
   });
 
