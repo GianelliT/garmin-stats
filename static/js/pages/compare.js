@@ -149,7 +149,70 @@ export function restChart(canvas, S) {
       plugins: { tooltip: { filter: it => it.raw != null, callbacks: { title: i => `Récupération entre les répétitions ${i[0].label.replace("→", " et ")}`, label: c => ` ${c.dataset.label} : ${mmss(c.raw)}` } } } } });
 }
 
-const lapsChart = (canvas, S, speed) => bars(canvas, S, a => a.laps.map(l => l.spd > 0 ? l.spd * 3.6 : null), "Tour", speed);
+const lapsChart = (canvas, S, speed) => bars(canvas, S, a => mergedLaps(a).map(l => l.spd > 0 ? l.spd * 3.6 : null), "Tour", speed);
+
+/* Fusion de tours, propre au comparateur (mémorisée dans ce navigateur) : numéros des tours rattachés au précédent. La séance n'est pas modifiée. */
+const glued = id => { try { return new Set(JSON.parse(localStorage.getItem("g.merge." + id)) || []); } catch { return new Set(); } };
+const saveGlued = (id, set) => { try { localStorage.setItem("g.merge." + id, JSON.stringify([...set])); } catch { /* stockage indisponible */ } };
+function mergedLaps(a, set = glued(a.id)) {
+  const groups = [];
+  (a.laps || []).forEach(l => { if (set.has(l.n) && groups.length) groups.at(-1).push(l); else groups.push([l]); });
+  return groups.map(g => total(a, g));
+}
+/** Plusieurs tours comptés comme un seul. */
+function total(a, g) {
+  if (!g.length) return null;
+  const sum = f => g.reduce((s, l) => s + (f(l) || 0), 0);
+  const dist = sum(l => l.dist), time = sum(l => l.time), moving = sum(l => l.spd > 0 ? l.dist / l.spd : 0), hrTime = sum(l => l.hr ? l.time : 0);
+  return { ns: g.map(l => l.n), fast: g.some(l => a.fast?.includes(l.n)), dist, time, spd: moving > 0 ? dist / moving : 0, hr: hrTime ? sum(l => l.hr * l.time) / hrTime : null };
+}
+
+/** Découpe une séance en échauffement, répétitions (avec la récupération qui suit chacune) et retour au calme.
+ *  Sans tours rapides, chaque tour compte comme une ligne. */
+function parts(a) {
+  const l = mergedLaps(a), at = l.flatMap((x, i) => x.fast ? [i] : []);
+  if (!at.length) return { warm: null, cool: null, reps: l, rests: [] };
+  const join = list => total(a, a.laps.filter(x => list.some(g => g.ns.includes(x.n))));
+  return { warm: join(l.slice(0, at[0])), cool: join(l.slice(at.at(-1) + 1)), reps: at.map(i => l[i]),
+    rests: at.slice(0, -1).map((i, k) => join(l.slice(i + 1, at[k + 1]))) };
+}
+
+const METRICS = { pace: "Allure", time: "Temps", hr: "FC", dist: "Distance", rest: "Récup." };
+
+/** Une ligne par répétition, une colonne par séance, une seule mesure à la fois. `edit` affiche les boutons de fusion. */
+function lapTable(S, { edit, metric = "pace" } = {}) {
+  const bike = isSpeed(S[0].type), two = S.length === 2, P = S.map(parts);
+  const value = x => !x ? null : metric === "pace" ? (x.spd > 0 ? (bike ? x.spd * 3.6 : 1000 / x.spd) : null) : metric === "hr" ? x.hr : metric === "dist" ? x.dist : x.time;
+  const show = v => metric === "pace" ? (bike ? fr(v, 1) + " km/h" : mmss(v) + "/km") : metric === "hr" ? Math.round(v) + " bpm"
+    : metric === "dist" ? (v >= 1000 ? fr(v / 1000, 2) + " km" : Math.round(v) + " m") : mmss(v);
+  const row = (name, segs, tools = () => "", cls = "") => {
+    const v = segs.map(value), known = v.filter(x => x != null);
+    const best = metric === "pace" && known.length > 1 && new Set(known).size > 1 ? (bike ? Math.max(...known) : Math.min(...known)) : null;
+    let gap = "";
+    if (two) {
+      const d = known.length === 2 ? v[1] - v[0] : null;
+      const text = d == null ? "" : signed(d, x => metric === "pace" ? (bike ? fr(x, 1) : mmss(x)) : show(x));
+      gap = `<td class="${metric === "pace" && d ? ((bike ? d > 0 : d < 0) ? "good" : "bad") : ""}">${text}</td>`;
+    }
+    return `<tr class="${cls}"><th scope="row">${name}</th>${v.map((x, i) => `<td class="${best != null && x === best ? "good" : ""}">${x == null ? "–" : show(x)}${edit ? tools(i) : ""}</td>`).join("")}${gap}</tr>`;
+  };
+  const n = Math.max(...P.map(p => p.reps.length));
+  const button = (i, kind, ns, text) => `<button type="button" class="btn sm" data-${kind}="${i}" data-ns="${ns}">${text}</button>`;
+  const tools = r => i => {
+    const p = P[i], x = p.reps[r], next = p.reps[r + 1], set = glued(S[i].id);
+    if (!x) return "";
+    return (x.ns.some(k => set.has(k)) ? button(i, "split", x.ns.slice(1), "Séparer") : "")
+      + (next ? button(i, "merge", [...(p.rests[r]?.ns || []), ...next.ns], "+ suivant") : "");
+  };
+  let body = "";
+  if (metric === "rest") body = Array.from({ length: n - 1 }, (_, r) => row(`${r + 1} → ${r + 2}`, P.map(p => p.rests[r]))).join("");
+  else {
+    if (P.some(p => p.warm)) body += row("Échauf.", P.map(p => p.warm), undefined, "side");
+    body += Array.from({ length: n }, (_, r) => row(r + 1, P.map(p => p.reps[r]), tools(r))).join("");
+    if (P.some(p => p.cool)) body += row("Retour", P.map(p => p.cool), undefined, "side");
+  }
+  return `<table class="cmp-laps"><thead><tr><th></th>${S.map((a, i) => `<th><i class="dot" style="--c:var(${VARS[i]})"></i>${LETTERS[i]}<small>${dateFr(a.date)}</small></th>`).join("")}${two ? "<th>Écart</th>" : ""}</tr></thead><tbody>${body}</tbody></table>`;
+}
 
 const route = T => T?.lat ? T.lat.map((la, i) => [la, T.lon[i]]).filter(p => p[0] != null) : [];
 
@@ -216,6 +279,7 @@ export async function render(el, idsParam) {
       ${views.length ? `<section class="card c12 cmp-chart"><header class="card-h">${views.length > 1 ? `<div class="seg">${views.map(v => `<button>${v.label}</button>`).join("")}</div>` : `<h3>${views[0].label}</h3>`}
         <label class="chk" id="avgwrap" hidden><input type="checkbox" id="avg">Afficher les moyennes</label></header>
         <div class="legend cmp-legend" id="lg"></div><div id="stage"></div></section>` : ""}
+      ${S.some(a => a.laps?.length > 1) ? `<section class="card c12" id="lapcard"><header class="card-h"><div><h3>Tour par tour</h3></div><div class="actions"><button type="button" class="btn sm" data-edit>${ui.edit ? "Terminé" : "Fusionner des tours"}</button></div></header><div class="seg" style="align-self:flex-start;margin-bottom:12px">${Object.entries(METRICS).map(([k, v]) => `<button type="button" data-m="${k}" class="${(ui.metric || "pace") === k ? "on" : ""}">${v}</button>`).join("")}</div><div class="scroll" id="laps">${lapTable(S, ui)}</div></section>` : ""}
     </div>`;
 
   el.querySelector("#add")?.addEventListener("change", e => { if (e.target.value) location.hash = `#/compare/${[...ids, e.target.value].join("/")}`; });
@@ -276,8 +340,22 @@ export async function render(el, idsParam) {
   };
   el.querySelectorAll(".cmp-list .tune").forEach(b => { b.onclick = () => edit(+b.dataset.id); });
 
+  let redraw = () => {};
+  const lapCard = el.querySelector("#lapcard"), drawLaps = () => { lapCard.querySelector("#laps").innerHTML = lapTable(S, ui); };
+  lapCard?.addEventListener("click", e => {
+    const b = e.target.closest("[data-m], [data-edit], [data-merge], [data-split]");
+    if (!b) return;
+    if (b.dataset.m) { ui.metric = b.dataset.m; lapCard.querySelectorAll("[data-m]").forEach(x => x.classList.toggle("on", x === b)); return drawLaps(); }
+    if (b.matches("[data-edit]")) { ui.edit = !ui.edit; b.textContent = ui.edit ? "Terminé" : "Fusionner des tours"; return drawLaps(); }
+    const a = S[+(b.dataset.merge ?? b.dataset.split)], set = glued(a.id);
+    b.dataset.ns.split(",").forEach(x => b.dataset.merge != null ? set.add(+x) : set.delete(+x));
+    saveGlued(a.id, set);
+    drawLaps();
+    redraw();
+  });
+
   if (!views.length) return;
-  const tabs = [...el.querySelectorAll(".seg button")], avgWrap = el.querySelector("#avgwrap"), avgBox = el.querySelector("#avg"), lg = el.querySelector("#lg"), stage = el.querySelector("#stage");
+  const tabs = [...el.querySelectorAll(".cmp-chart .seg button")], avgWrap = el.querySelector("#avgwrap"), avgBox = el.querySelector("#avg"), lg = el.querySelector("#lg"), stage = el.querySelector("#stage");
   let cur = 0;       // les moyennes sont masquées par défaut : l'interrupteur les affiche
   const show = i => {
     cur = i;
@@ -296,4 +374,5 @@ export async function render(el, idsParam) {
   avgBox.checked = ui.avg;
   avgBox.onchange = () => { ui.avg = avgBox.checked; show(cur); };
   show(Math.max(0, views.findIndex(v => v.label === ui.tab)));
+  redraw = () => show(cur);
 }
