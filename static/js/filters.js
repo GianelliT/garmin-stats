@@ -27,6 +27,14 @@ const SAVED = {};
 /** Préremplit des filtres avant d'ouvrir la liste (ex. { cat: "none" } = courses sans catégorie). */
 export const presetFilter = o => Object.assign(SAVED, o);
 
+/** Liste filtrée et triée d'où la séance a été ouverte (gardée même si la page de la séance est rechargée). */
+let browsing = null;
+export const browse = {
+  set: (ids, byDate) => { browsing = { ids, byDate }; try { sessionStorage.setItem("g.browse", JSON.stringify(browsing)); } catch { /* stockage indisponible */ } },
+  get: () => { try { return browsing || JSON.parse(sessionStorage.getItem("g.browse")); } catch { return browsing; } },
+  clear: () => { browsing = null; try { sessionStorage.removeItem("g.browse"); } catch { /* idem */ } },
+};
+
 /** Une seule logique de filtre, partagée par le dashboard, la liste et la carte. */
 export function matches(a, f) {
   const km = (a.distance_m || 0) / 1000, min = (a.duration_s || 0) / 60, h = +a.start_local.slice(11, 13);

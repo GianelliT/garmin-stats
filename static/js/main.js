@@ -9,7 +9,7 @@ import * as allures from "./pages/allures.js";
 import { api } from "./api.js";
 import { setup } from "./charts.js";
 import { FAMILIES, esc, familyColor } from "./format.js";
-import { setFamily, store } from "./filters.js";
+import { browse, setFamily, store } from "./filters.js";
 
 // Une page = un module exportant render(el, ...params) et, si besoin, destroy().
 const ROUTES = [
@@ -60,6 +60,7 @@ async function route() {
   const my = ++navId;
   current?.destroy?.();
   current = r?.page;
+  if (!/^#\/(activity|compare)\//.test(hash)) browse.clear();   // hors d'une séance, on oublie la liste parcourue
   document.getElementById("nav").innerHTML = TABS.map(([id, label, icon]) =>
     `<a href="#/${id}" class="${r?.tab === id ? "on" : ""}" aria-label="${label}" title="${label}">${icon}${label}</a>`).join("");
   if (!r) { app.innerHTML = '<p class="msg">Page introuvable</p>'; return; }

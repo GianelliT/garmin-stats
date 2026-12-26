@@ -48,7 +48,7 @@ function build() {
     tabs("serie", cards.length === 3 ? ["Évolution", "Répétitions", "Séances"] : ["Évolution", "Séances"], cards, (c, n) => n);
   } else if (app.querySelector(".vd-fields")) {
     // convertisseur, prédictions de la montre, tables
-    tabs("allures", ["Calculer", "Montre", "Tables"], [...app.querySelector(".grid").children], (c, n) => n);
+    tabs("allures", ["Calculer", "Prédictions", "Tables"], [...app.querySelector(".grid").children], (c, n) => n);
   }
 }
 new MutationObserver(build).observe(app, { childList: true, subtree: true });

@@ -1,3 +1,4 @@
+import { browse } from "../filters.js";
 import { repsCard, destroyReps } from "./reps.js";
 import { api } from "../api.js";
 import { alpha, axis, fade, mk, timeSteps } from "../charts.js";
@@ -63,7 +64,7 @@ function effortCard(a) {
   return rows.length ? `<section data-tab="zones" class="card c6"><header class="card-h"><div><h3>Effort</h3><p class="sub">Ce que la séance a demandé à votre corps</p></div></header><dl class="frow">${rows.map(([l, v]) => `<div class="fr"><dt>${l}</dt><dd>${v}</dd></div>`).join("")}</dl></section>` : "";
 }
 
-// ───────── Carte : tracé coloré par allure, km, survol ─────────
+// ───────── Carte : tracé coloré par allure, survol ─────────
 function drawRoute(T) {
   const idx = T.t.map((_, i) => i).filter(i => T.lat[i] != null);
   const sp = smooth(T.spd, 5), vals = idx.map(i => sp[i]).filter(s => s > 0.5).sort((x, y) => x - y);
@@ -73,11 +74,6 @@ function drawRoute(T) {
   for (let j = 1; j < idx.length; j++) {
     const [i0, i1] = [idx[j - 1], idx[j]], n = ((sp[i1] ?? lo) - lo) / ((hi - lo) || 1);
     L.polyline([[T.lat[i0], T.lon[i0]], [T.lat[i1], T.lon[i1]]], { color: ramp(n), weight: 5, lineCap: "round" }).addTo(map);
-  }
-  const max = Math.floor((T.dist.filter(d => d != null).at(-1) || 0) / 1000);
-  for (let k = 1; k <= Math.min(max, 100); k++) {
-    const i = T.dist.findIndex(d => d != null && d >= k * 1000);
-    if (i > 0 && T.lat[i] != null) L.marker([T.lat[i], T.lon[i]], { interactive: false, keyboard: false, icon: L.divIcon({ className: "", html: `<div class="kmpin">${k}</div>`, iconSize: [20, 20] }) }).addTo(map);
   }
   const dot = (pt, c) => L.circleMarker(pt, { radius: 8, color: "#fff", weight: 3, fillColor: c, fillOpacity: 1 }).addTo(map);
   dot(p[0], css("--good")); dot(p.at(-1), css("--ink"));
@@ -366,7 +362,11 @@ export async function render(el, id) {
   const meta = acts.find(x => x.id === a.id) || {}, T = a.track, S = a.splits || [], laps = a.laps || [];
   const gps = !!T?.lat?.some(v => v != null), fam = a.family || meta.family, color = familyColor(meta.family || "run");
   const sameFam = acts.filter(x => x.family === meta.family), i = sameFam.findIndex(x => x.id === a.id);
-  const newer = sameFam[i - 1], older = sameFam[i + 1], nav = (x, d, t) => `<a class="btn icon" ${x ? `href="#/activity/${x.id}"` : 'aria-disabled="true"'} title="${t}" aria-label="${t}">${CHEV(d)}</a>`;
+  // ouverte depuis la liste : précédent / suivant restent dans la liste filtrée (et suivent son tri)
+  const saved = browse.get(), filtered = !!saved?.ids.includes(a.id), byId = new Map(acts.map(x => [x.id, x]));
+  const list = filtered ? saved.ids.map(x => byId.get(x)).filter(Boolean) : sameFam, j = filtered ? list.findIndex(x => x.id === a.id) : i;
+  const step = !filtered || saved.byDate ? 1 : -1;   // tri par date : « précédente » = plus ancienne ; autre tri : celle d'avant dans la liste
+  const older = list[j + step], newer = list[j - step], nav = (x, d, t) => `<a class="btn icon" ${x ? `href="#/activity/${x.id}"` : 'aria-disabled="true"'} title="${t}" aria-label="${t}">${CHEV(d)}</a>`;
   const showLaps = laps.length > 1;   // toujours afficher les tours (même s'ils recoupent les kilomètres) ; un seul tour = toute la séance, rien à montrer
   const where = [meta.city, meta.region].filter(Boolean)[0];
 

@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { filterBar, matches, store } from "../filters.js";
+import { browse, filterBar, matches, store } from "../filters.js";
 import { catPills, serieHref, dateShort, esc, familyColor, familyLabel, fr, mmss, monthLong, paceLabel, paceMs, paceParts, speedParts, typeLabel } from "../format.js";
 
 const PAGE_SIZE = 48;
@@ -113,6 +113,7 @@ export async function render(el) {
     drawMore();
   };
   more.onclick = drawMore;
+  grid.addEventListener("click", e => { if (e.target.closest("a.act")) browse.set(list.map(a => a.id), sort.value === "date"); });
   const read = filterBar(el.querySelector("#f"), acts, apply);
   if (matchMedia("(max-width:760px)").matches) {   // le tri rejoint le panneau des filtres
     const lab = document.createElement("label");
