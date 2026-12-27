@@ -3,7 +3,7 @@ import { alpha, axis, mk, timeSteps } from "../charts.js";
 import { CATS, SUB_HINT, WITH_SUB, catPills, css, dateFr, dateShort, esc, fr, isSpeed, mmss, serieHref } from "../format.js";
 import { presetFilter, store } from "../filters.js";
 
-const MAX = 5;   // séances comparables d'un coup
+const MAX = 26;  // séances comparables d'un coup (lettres A à Z)
 const LAST = 8;  // séances superposées par défaut : au-delà, les courbes deviennent illisibles
 let charts = [];
 export function destroy() { charts.forEach(c => c.destroy()); charts = []; }
@@ -147,7 +147,7 @@ export async function render(el, cat, subParam) {
 
   el.innerHTML = `<a class="back" href="#/series">${CHEV}Séries</a>
     <header class="page"><div><h1>${esc(name)}</h1><p class="sub">${plural(S.length, "séance")} · du ${dateFr(S[0].date)} au ${dateFr(S.at(-1).date)}${how}</p></div>
-      <div class="actions">${S.length > 1 ? `<a class="btn" href="#/compare/${S[0].id}/${S.at(-1).id}">Première vs dernière</a>` : ""}<a class="btn pri" id="cmp" aria-disabled="true" title="Cochez de 2 à 5 séances dans le tableau">Comparer la sélection</a></div></header>
+      <div class="actions">${S.length > 1 ? `<a class="btn" href="#/compare/${S[0].id}/${S.at(-1).id}">Première vs dernière</a>` : ""}<a class="btn pri" id="cmp" aria-disabled="true" title="Cochez de 2 à ${MAX} séances dans le tableau">Comparer la sélection</a></div></header>
     <div class="grid">
       <section class="card flush c12"><dl class="kpis k4">
         <div class="kpi"><div><dd>${S.length}</dd><dt>${S.length > 1 ? "Séances" : "Séance"}</dt></div><span class="d"></span></div>
@@ -206,7 +206,7 @@ export async function render(el, cat, subParam) {
     paint();
   }
 
-  // tableau triable + sélection de 2 à 5 séances à comparer
+  // tableau triable + sélection de 2 à MAX séances à comparer
   const hhmm = s => s.start_local.slice(11, 16);
   const COLS = [
     { k: "date", l: "Date", v: s => s.start_local, f: s => `<a href="#/activity/${s.id}">${dateFr(s.date)}</a><span class="muted"> · ${hhmm(s)}</span>` },
@@ -230,16 +230,18 @@ export async function render(el, cat, subParam) {
     cmp.href = ok ? `#/compare/${picked.map(s => s.id).join("/")}` : "#";
     cmp.textContent = ok ? `Comparer les ${picked.length} séances` : sel.length === 1 ? "Cochez au moins une 2ᵉ séance" : "Comparer la sélection";
   };
+  const allOn = () => sel.length === Math.min(S.length, MAX);
   const drawTable = () => {
     const col = COLS.find(c => c.k === sort.k), key = s => { const v = col.v(s); return v == null || v === "" ? null : v; };
     const rows = [...S].sort((p, q) => { const a = key(p), b = key(q); return a == null ? 1 : b == null ? -1 : (a < b ? -1 : a > b ? 1 : 0) * sort.dir; });
-    el.querySelector("#tbl").innerHTML = `<div class="scroll"><table class="stbl"><thead><tr><th class="ck"></th>${COLS.map(c => `<th data-k="${c.k}" class="${c.k === sort.k ? "sorted" : ""}" aria-sort="${c.k === sort.k ? (sort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button">${c.l}<i>${c.k === sort.k ? (sort.dir > 0 ? "▲" : "▼") : ""}</i></button></th>`).join("")}</tr></thead>
+    el.querySelector("#tbl").innerHTML = `<div class="tblbar"><button type="button" class="btn sm" id="selall">${allOn() ? "Tout désélectionner" : S.length > MAX ? `Sélectionner les ${MAX} dernières` : "Tout sélectionner"}</button></div><div class="scroll"><table class="stbl"><thead><tr><th class="ck"></th>${COLS.map(c => `<th data-k="${c.k}" class="${c.k === sort.k ? "sorted" : ""}" aria-sort="${c.k === sort.k ? (sort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button">${c.l}<i>${c.k === sort.k ? (sort.dir > 0 ? "▲" : "▼") : ""}</i></button></th>`).join("")}</tr></thead>
       <tbody>${rows.map(s => `<tr class="${sel.includes(s.id) ? "sel" : ""}"><td class="ck"><input type="checkbox" data-id="${s.id}" ${sel.includes(s.id) ? "checked" : ""} aria-label="Sélectionner la séance du ${dateFr(s.date)}"></td>
         ${COLS.map(c => `<td data-c="${c.k}">${c.f(s)}${c.best && best === s ? '<span class="pill-rec">Record</span>' : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    el.querySelector("#selall").onclick = () => { sel = allOn() ? [] : S.slice(-MAX).map(s => s.id); updateCmp(); drawTable(); };
     el.querySelectorAll("#tbl th[data-k] button").forEach(b => { b.onclick = () => { const k = b.parentElement.dataset.k; sort = { k, dir: sort.k === k ? -sort.dir : (k === "date" || k === "name" || k === "note" ? -1 : 1) }; drawTable(); }; });
     el.querySelectorAll("#tbl input[type=checkbox]").forEach(c => { c.onchange = () => {
       const id = +c.dataset.id;
-      sel = c.checked ? [...sel, id].slice(-MAX) : sel.filter(x => x !== id);       // au plus 5 : une 6e coche remplace la plus ancienne
+      sel = c.checked ? [...sel, id].slice(-MAX) : sel.filter(x => x !== id);       // au-delà de MAX, la première cochée est remplacée
       updateCmp(); drawTable();
     }; });
   };

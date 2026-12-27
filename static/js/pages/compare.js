@@ -3,10 +3,12 @@ import { axis, mk, timeSteps } from "../charts.js";
 import { CATS, catPills, css, dateFr, esc, fr, isSpeed, mmss, pace, typeLabel } from "../format.js";
 import { osmMap } from "../map.js";
 
-const MAX = 5;                                                          // nombre maximal de séances comparées
-const VARS = ["--ac", "--cmp-b", "--cmp-c", "--cmp-d", "--cmp-e"];      // une couleur par séance, A à E
-const LETTERS = "ABCDE";
-const COLORS = () => VARS.map(css);
+const MAX = 26;                                                         // nombre maximal de séances comparées (A à Z)
+const VARS = ["--ac", "--cmp-b", "--cmp-c", "--cmp-d", "--cmp-e"];      // couleurs des cinq premières séances, A à E
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const hue = i => `hsl(${Math.round(i * 137.5) % 360}, 60%, 50%)`;           // au-delà : teintes bien espacées
+const swatch = i => i < VARS.length ? `var(${VARS[i]})` : hue(i);          // couleur pour le HTML
+const COLORS = () => LETTERS.split("").map((_, i) => i < VARS.length ? css(VARS[i]) : hue(i));   // couleur pour les graphiques et la carte
 
 let map, charts = [], ui = { ids: "", tab: "", avg: false };      // `ui` : onglet et interrupteur retenus quand la page est redessinée (après un réglage des tours rapides)
 export function destroy() { map?.remove(); map = null; charts.forEach(c => c.destroy()); charts = []; }
@@ -27,7 +29,7 @@ const TUNE = '<svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><
 
 /** Une séance en pastille : lettre (couleur de la séance), nom, date · distance · catégorie, le réglage des tours rapides (en couleur quand il a été fait
  *  à la main) et la croix pour la retirer. */
-const pill = (a, i, removable) => `<li style="--c:var(${VARS[i]})"><span class="cmp-badge">${LETTERS[i]}</span>
+const pill = (a, i, removable) => `<li style="--c:${swatch(i)}"><span class="cmp-badge">${LETTERS[i]}</span>
   <div class="cmp-main"><a class="cmp-name" href="#/activity/${a.id}" title="${title(a)}">${title(a)}</a><span class="cmp-sub"><span>${dateFr(a.date)} · ${fr(a.distance_m / 1000, 1)} km</span>${chips(a)}</span></div>
   ${removable && a.laps?.length ? `<button type="button" class="tune${a.fast_manual ? " on" : ""}" data-id="${a.id}" title="Ajuster les tours rapides${a.fast_manual ? " (réglés à la main)" : ""}" aria-label="Ajuster les tours rapides de la séance du ${dateFr(a.date)}">${TUNE}</button>` : ""}
   ${removable ? `<button type="button" class="x" data-id="${a.id}" title="Retirer cette séance" aria-label="Retirer la séance du ${dateFr(a.date)}">×</button>` : ""}</li>`;
@@ -67,7 +69,7 @@ function table(S) {
     }).join("");
     return (gs.length > 1 ? `<tr class="grp"><td colspan="${cols}">${name}</td></tr>` : "") + trs;
   }).join("");
-  const dot = i => `<i class="dot" style="--c:var(${VARS[i]})"></i>`;
+  const dot = i => `<i class="dot" style="--c:${swatch(i)}"></i>`;
   return `<table class="tbl${two ? " two" : ""}"><thead><tr><th></th>${S.map((_, i) => `<th>${dot(i)}${LETTERS[i]}</th>`).join("")}${two ? "<th>Écart</th>" : ""}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
@@ -221,7 +223,7 @@ function lapTable(S, { edit, metric = "pace" } = {}) {
     body += Array.from({ length: n }, (_, r) => row(r + 1, P.map(p => p.reps[r]), tools(r))).join("");
     if (P.some(p => p.cool)) body += row("Retour", P.map(p => p.cool), undefined, "side");
   }
-  return `<table class="cmp-laps"><thead><tr><th></th>${S.map((a, i) => `<th><i class="dot" style="--c:var(${VARS[i]})"></i>${LETTERS[i]}<small>${dateFr(a.date)}</small></th>`).join("")}${two ? "<th>Écart</th>" : ""}</tr></thead><tbody>${body}</tbody></table>`;
+  return `<table class="cmp-laps"><thead><tr><th></th>${S.map((a, i) => `<th><i class="dot" style="--c:${swatch(i)}"></i>${LETTERS[i]}<small>${dateFr(a.date)}</small></th>`).join("")}${two ? "<th>Écart</th>" : ""}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
 const route = T => T?.lat ? T.lat.map((la, i) => [la, T.lon[i]]).filter(p => p[0] != null) : [];
@@ -260,6 +262,7 @@ export async function render(el, idsParam) {
   SIM = await fetch(`/api/activity/${ids[0]}/similar`).then(r => r.ok ? r.json() : []).catch(() => []);
   REPS = await fetch("/api/activity-reps").then(r => r.ok ? r.json() : {}).catch(() => ({}));
   if (S.length === 1) return picker(el, S[0], acts);
+  S.sort((a, b) => a.start_local.localeCompare(b.start_local));      // toujours de la plus ancienne (A) à la plus récente
   if (ui.ids !== idsParam) ui = { ids: idsParam, tab: "", avg: false };
   const speed = isSpeed(S[0].type), C = COLORS();
   const hasMap = S.some(a => route(a.track).length > 1), bothTracks = S.every(a => a.track?.dist);
@@ -283,10 +286,10 @@ export async function render(el, idsParam) {
   }
 
   const rest = id => S.filter(a => a.id !== id).map(a => a.id);
-  const key = S.map((a, i) => route(a.track).length > 1 ? `<span style="--c:var(${VARS[i]})"><i></i>${LETTERS[i]}</span>` : "").join("");
-  el.innerHTML = `<a href="#/activity/${S[0].id}" class="back">${CHEV}Retour à la séance</a>
+  const key = S.map((a, i) => route(a.track).length > 1 ? `<span style="--c:${swatch(i)}"><i></i>${LETTERS[i]}</span>` : "").join("");
+  el.innerHTML = `<a href="#/activity/${ids[0]}" class="back">${CHEV}Retour à la séance</a>
     <header class="page cmp-head"><div><h1>Comparaison</h1></div>
-      <div class="actions">${S.length < MAX ? `<select id="add" aria-label="Ajouter une séance"><option value="">+ Ajouter une séance (${S.length}/${MAX})</option>${options(S, acts)}</select>` : `<span class="sub">5 séances au maximum</span>`}</div>
+      <div class="actions">${S.length < MAX ? `<select id="add" aria-label="Ajouter une séance"><option value="">+ Ajouter une séance (${S.length}/${MAX})</option>${options(S, acts)}</select>` : `<span class="sub">${MAX} séances au maximum</span>`}</div>
       <ul class="cmp-list">${S.map((a, i) => pill(a, i, true)).join("")}</ul></header>
     <section class="card cmp-fast" id="fastpanel" hidden></section>
     <div class="grid">
@@ -326,16 +329,19 @@ export async function render(el, idsParam) {
         <p class="sub">Cochez les tours à compter comme répétitions ; laissez décochés l'échauffement, les récupérations et le retour au calme. Les barres montrent la vitesse de chaque tour.${a.fast_manual ? " Les tours sont réglés à la main." : ""}</p></div></header>
       ${laps.length ? `<div class="scroll fastlist"><table class="stbl2 fasttbl"><thead><tr><th></th><th>Tour</th><th>Distance</th><th>Durée</th><th>${bike ? "Vitesse" : "Allure"}</th><th>FC</th><th></th></tr></thead><tbody>${laps.map(row).join("")}</tbody></table></div>` : `<p class="empty">Cette séance n'a pas de tours enregistrés.</p>`}
       <div class="fast-foot"><span class="hint" id="fastcount"></span><span class="save err" id="fasterr"></span>
-        <div class="actions">${a.fast_manual ? '<button type="button" class="btn sm" data-act="auto">Revenir à la détection automatique</button>' : ""}<button type="button" class="btn sm" data-act="close">Annuler</button><button type="button" class="btn pri sm" data-act="save">Enregistrer</button></div></div>`;
+        <div class="actions">${laps.length ? '<button type="button" class="btn sm" data-all></button>' : ""}${a.fast_manual ? '<button type="button" class="btn sm" data-act="auto">Revenir à la détection automatique</button>' : ""}<button type="button" class="btn sm" data-act="close">Annuler</button><button type="button" class="btn pri sm" data-act="save">Enregistrer</button></div></div>`;
     const boxes = [...panel.querySelectorAll("input[type=checkbox]")], count = panel.querySelector("#fastcount"), err = panel.querySelector("#fasterr");
     const sync = () => {
       boxes.forEach(b => b.closest("tr").classList.toggle("on", b.checked));
       const n = boxes.filter(b => b.checked).length;
+      const all = panel.querySelector("[data-all]");
+      if (all) all.textContent = n === boxes.length ? "Tout désélectionner" : "Tout sélectionner";
       count.textContent = n ? `${n} tour${n > 1 ? "s" : ""} rapide${n > 1 ? "s" : ""}` : "Aucun tour rapide";
     };
     boxes.forEach(b => { b.onchange = sync; });
     panel.querySelector("tbody")?.addEventListener("click", e => { const b = e.target.closest("tr")?.querySelector("input"); if (b && e.target !== b) { b.checked = !b.checked; sync(); } });
     panel.onclick = async e => {
+      if (e.target.closest("[data-all]")) { const on = !boxes.every(b => b.checked); boxes.forEach(b => { b.checked = on; }); return sync(); }
       const act = e.target.closest("[data-act]")?.dataset.act;
       if (!act) return;
       if (act === "close") return closeEditor();
@@ -381,7 +387,7 @@ export async function render(el, idsParam) {
     charts.forEach(c => c.destroy()); charts = [];
     tabs.forEach((b, j) => b.classList.toggle("on", i === j));
     avgWrap.hidden = !v.avg;
-    lg.innerHTML = S.map((a, k) => `<span><i style="--c:var(${VARS[k]})"></i>${label(a, k)}${v.note?.(a) || ""}</span>`).join("");
+    lg.innerHTML = S.map((a, k) => `<span><i style="--c:${swatch(k)}"></i>${label(a, k)}${v.note?.(a) || ""}</span>`).join("");
     stage.innerHTML = v.charts.map(c => `<div class="mc">${v.charts.length > 1 && c.title ? `<div class="mc-h"><b>${c.title}</b></div>` : ""}<div class="chart" style="--h:${c.h}px"><canvas></canvas></div></div>`).join("");
     const canvases = [...stage.querySelectorAll("canvas")];
     charts = v.charts.map((c, k) => c.build(canvases[k], ui.avg));

@@ -300,7 +300,14 @@ textarea:focus{outline:2px solid color-mix(in srgb,var(--ac) 40%,transparent);bo
 .save{font-size:12.5px;color:var(--good);min-height:18px} .save.err{color:var(--bad)}
 .ctags{display:flex;flex-wrap:wrap;gap:6px}
 .ctags span{height:22px;padding:0 9px;border-radius:999px;background:var(--ac-soft);color:var(--ac);font-size:12px;font-weight:500;line-height:22px}
-input[type=checkbox]{width:16px;height:16px;min-width:0;padding:0;accent-color:var(--ac);cursor:pointer}
+/* case dessinée entièrement en CSS : les styles généraux des champs (bordure, arrondi, reflet) déformaient la case native sur iOS */
+input[type=checkbox]{-webkit-appearance:none;appearance:none;display:inline-grid;place-content:center;flex:none;box-sizing:border-box;
+  width:18px;height:18px;min-width:0;min-height:0;margin:0;padding:0;border:1.5px solid var(--ink-3);border-radius:5px;background:var(--surface);
+  box-shadow:none;vertical-align:middle;cursor:pointer}
+input[type=checkbox]:checked{border-color:var(--ac);background:var(--ac)}
+input[type=checkbox]:checked::after{content:"";width:5px;height:10px;margin-top:-2px;border:solid var(--on-ac);border-width:0 2px 2px 0;transform:rotate(45deg)}
+input[type=checkbox]:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.tblbar{display:flex;justify-content:flex-end;padding:8px 12px;border-bottom:1px solid var(--line)}
 .kpis.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .serie .m3{grid-template-columns:1fr} .serie:hover{border-color:var(--ac)}
 .stbl{width:100%;border-collapse:collapse;font-size:13.5px}
@@ -533,7 +540,7 @@ body{overflow-x:clip}
   .seg button{height:36px} .starbtn{width:36px;height:36px}
   .tagadd,.taginput{min-height:30px} .chip{min-height:30px} .chip button{min-width:30px}
   .cmp-list .x{width:30px;height:30px} .chips button{height:34px}
-  input[type=checkbox]{width:20px;height:20px;min-height:0}
+  input[type=checkbox]{width:22px;height:22px;min-height:0;border-radius:6px}
   .act:hover{transform:none}
 }
 @media(max-width:760px){.tblwrap .tbl{font-size:12.5px} .tblwrap .tbl td:not(:first-child),.tblwrap .tbl th:not(:first-child){padding-left:8px}}
@@ -1056,3 +1063,9 @@ button.rec:last-child{border-bottom:0}
 .cmp-laps .good{color:var(--good);font-weight:600} .cmp-laps .bad{color:var(--bad)}
 .cmp-laps td .btn{margin-left:6px}
 @media(max-width:760px){.cmp-laps{font-size:13px}.cmp-laps th,.cmp-laps td{padding-left:6px;padding-right:6px}.cmp-laps thead small{display:none}}
+
+/* comparateur avec beaucoup de séances : la liste et le tableau des tours défilent */
+.cmp-list{max-height:340px;overflow-y:auto}
+.cmp-key{flex-wrap:wrap;max-width:calc(100% - 24px)}
+.cmp-laps tbody th{position:sticky;left:0;background:var(--surface)}
+.cmp-list li{flex-shrink:0}

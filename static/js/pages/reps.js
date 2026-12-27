@@ -23,7 +23,7 @@ export function repsCard(el, a, onPick) {
       ${R.length ? `<h4>${isSpeed(a.type) ? "Vitesse" : "Allure"} par répétition</h4><div class="rp-chart"><canvas id="rp-fast"></canvas></div>` : ""}
       ${a.rests?.length ? '<h4>Récupération entre répétitions</h4><div class="rp-chart small"><canvas id="rp-rest"></canvas></div>' : ""}
       <div class="rp-list">${R.map((l, i) => `<button type="button" data-n="${l.n}"><b>${i + 1}</b><span>${fr((l.dist || 0) / 1000, 2)} km · ${mmss(l.time)}</span><i><u style="width:${max ? Math.pow((l.spd || 0) / max, 4) * 100 : 0}%"></u></i><strong>${speedText(l.spd, a.type)}</strong><small>${l.hr ? Math.round(l.hr) + " bpm" : ""}</small></button>`).join("")}</div>
-      <details class="rp-edit"${open ? " open" : ""}><summary>Choisir les tours rapides</summary><div>${a.laps.map(l => `<label><input type="checkbox" value="${l.n}"${fast.has(l.n) ? " checked" : ""}>${l.n} · ${fr((l.dist || 0) / 1000, 2)} km</label>`).join("")}</div>
+      <details class="rp-edit"${open ? " open" : ""}><summary>Choisir les tours rapides</summary><button type="button" class="btn sm" data-all>${a.laps.every(l => fast.has(l.n)) ? "Tout désélectionner" : "Tout sélectionner"}</button><div>${a.laps.map(l => `<label><input type="checkbox" value="${l.n}"${fast.has(l.n) ? " checked" : ""}>${l.n} · ${fr((l.dist || 0) / 1000, 2)} km</label>`).join("")}</div>
       ${a.fast_manual ? '<button type="button" class="btn sm" data-auto>Revenir à la détection automatique</button>' : ""}</details>`;
     destroyReps();
     const c1 = box.querySelector("#rp-fast"), c2 = box.querySelector("#rp-rest");
@@ -38,6 +38,7 @@ export function repsCard(el, a, onPick) {
   box.onchange = () => send([...box.querySelectorAll("input:checked")].map(i => +i.value));
   box.onclick = e => {
     if (e.target.closest("[data-auto]")) return send(null);
+    if (e.target.closest("[data-all]")) return send(a.laps.every(l => a.fast?.includes(l.n)) ? [] : a.laps.map(l => l.n));
     const b = e.target.closest("[data-n]");
     if (b) { const on = !b.classList.contains("sel"); box.querySelectorAll(".sel").forEach(x => x.classList.remove("sel")); b.classList.toggle("sel", on); onPick(on ? a.laps.find(l => l.n === +b.dataset.n) : null); }
   };

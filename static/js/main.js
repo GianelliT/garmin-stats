@@ -17,7 +17,7 @@ const ROUTES = [
   { re: /^#\/stat\/([a-z]+)$/, page: stat, tab: "dashboard" },
   { re: /^#\/activities$/, page: activities, tab: "activities" },
   { re: /^#\/activity\/(\d+)$/, page: detail, tab: "activities" },
-  { re: /^#\/compare\/(\d+(?:\/\d+){0,4})$/, page: compare, tab: "activities" },   // 1 à 5 séances
+  { re: /^#\/compare\/(\d+(?:\/\d+){0,25})$/, page: compare, tab: "activities" },   // 1 à 26 séances
   { re: /^#\/heatmap$/, page: heatmap, tab: "heatmap" },
   { re: /^#\/series$/, page: series, tab: "series" },
   { re: /^#\/(?:allures|vdot)$/, page: allures, tab: "allures" },   // « vdot » : anciens favoris

@@ -56,7 +56,8 @@
   #cats .sublist{max-height:none}
   /* tableau des séances : date, distance, allure */
   .stbl :is(th[data-k],td[data-c]){display:none}
-  .stbl :is([data-k=date],[data-c=date],[data-k=dist],[data-c=dist],[data-k=pace],[data-c=pace],[data-k=fpace],[data-c=fpace]){display:table-cell}
+  /* th/td répétés exprès : sans eux, cette règle est moins spécifique que le masquage ci-dessus et toutes les colonnes disparaissent */
+  .stbl :is(th[data-k=date],td[data-c=date],th[data-k=dist],td[data-c=dist],th[data-k=pace],td[data-c=pace],th[data-k=fpace],td[data-c=fpace]){display:table-cell}
   .stbl:has([data-k=fpace]) :is([data-k=pace],[data-c=pace]){display:none}
   .stbl [data-c=date] .muted{display:none}
   .stbl :is(th,td){text-align:right!important;padding-left:6px!important;padding-right:8px!important}
