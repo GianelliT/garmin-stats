@@ -1,4 +1,5 @@
 import { api } from "../api.js";
+import { heroCard } from "./activities.js";
 import { stopSync, syncButton } from "../sync.js";
 import { filterBar, matches, periodLabel, store } from "../filters.js";
 import { SECTIONS, destroyCharts } from "./widgets.js";
@@ -20,13 +21,15 @@ const pct = (a, b) => b ? Math.round((a - b) / b * 100) : null;
 export async function render(el) {
   const acts = await api.activities(), fam = store.family;
   el.innerHTML = `<header class="page"><div><h1>Aperçu</h1><p class="sub" id="ctx"></p></div><div class="actions"><div id="sync"></div><div id="f"></div></div></header>
-    <div class="grid"><section class="card flush c12"><dl class="kpis" id="kpis"></dl></section><div id="secs" class="grid c12" style="padding:0"></div></div>`;
+    <div class="grid"><div class="c12 summary"><section id="last" aria-label="Dernière sortie"></section><section class="card flush"><dl class="kpis" id="kpis"></dl></section></div><div id="secs" class="grid c12" style="padding:0"></div></div>`;
   const [ctx, kp, secs] = ["#ctx", "#kpis", "#secs"].map(s => el.querySelector(s));
   const list = SECTIONS.filter(s => !s.when || s.when(fam));
   secs.innerHTML = list.map(s => {
     const span = typeof s.span === "function" ? s.span(fam) : s.span, title = typeof s.title === "function" ? s.title(fam) : s.title;
     return `<section class="card c${span} link" id="w-${s.id}" data-id="${s.id}"><header class="card-h"><div><h3><a href="#/stat/${s.id}" title="Ouvrir le détail"><span class="t">${title}</span>${CHEVRON}</a></h3><p class="sub"></p></div><div class="aside"></div></header><div class="body"></div></section>`;
   }).join("");
+  const latest = acts.find(a => fam === "all" || a.family === fam);   // liste déjà triée de la plus récente à la plus ancienne
+  if (latest) heroCard(el.querySelector("#last"), latest).catch(e => console.error(e));
   let read;
   secs.addEventListener("click", e => {   // toute la carte ouvre le détail, sauf ses liens et boutons internes
     const card = e.target.closest(".card.link");

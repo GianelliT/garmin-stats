@@ -32,10 +32,10 @@
   .page>div:first-child:not(.head) h1{padding-right:0;min-height:0}
   .dtabs{z-index:40}
   .bigmap{height:calc(100dvh - 270px)}
-  body:has(.act-head,.cmp-head,.vd-fields) .top{padding:0;border:0}
-  body:has(.act-head,.cmp-head,.vd-fields) .brand{display:none}
-  body:has(.act-head,.cmp-head,.vd-fields) main{padding-top:calc(12px + env(safe-area-inset-top))}
-  body:has(.act-head,.cmp-head,.vd-fields) :is(.dtabs,.atabs){top:-12px}
+  body:has(.act-head,.cmp-head) .top{padding:0;border:0}
+  body:has(.act-head,.cmp-head) .brand{display:none}
+  body:has(.act-head,.cmp-head) main{padding-top:calc(12px + env(safe-area-inset-top))}
+  body:has(.act-head,.cmp-head) :is(.dtabs,.atabs){top:-12px}
 
   /* Allures : une rubrique par onglet, champs en lignes, tableaux sans défilement latéral */
   main:has(.vd-fields) .page .sub{display:none}
@@ -64,4 +64,50 @@
   .stbl :is([data-k=date],[data-c=date]){text-align:left!important}
   .stbl th button{font-size:11px;padding-left:0;padding-right:0;white-space:normal}
   .stbl .pill-rec{display:block;margin:0}
+}
+
+.summary{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+#last:empty{display:none}
+.toast{position:fixed;z-index:600;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;background:var(--tip);color:var(--tip-ink);font-size:13px;pointer-events:none}
+@media(max-width:760px){
+  /* dernière sortie : tracé en grand, puis les mêmes chiffres que la liste */
+  #last .act{display:flex;height:max-content} #last{flex:none} #last .thumb{flex:none;height:180px}
+  #last .act-t h3{font-size:16px} #last .m3 dd,#last .m3 div:first-child dd{font-size:19px}
+
+  /* un seul en-tête : titre à gauche sur les pages principales, « retour » en haut sur les sous-pages */
+  body[data-root] .top{display:flex;min-height:calc(54px + env(safe-area-inset-top));padding:calc(10px + env(safe-area-inset-top)) var(--gut) 0;border:0}
+  body[data-root] .top .brand{display:flex;font-size:23px;letter-spacing:-.03em}
+  body[data-root] .brand .logo{display:none}
+  body[data-root] .page h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body[data-root] .page>div:first-child{align-self:center}
+  body[data-root]:has(.vd-fields) .sportsel{visibility:hidden}
+  body[data-root] main:has(.vd-fields) .page{display:block;margin:0}
+  body[data-sub] .top{display:none}
+  body[data-sub] main{padding-top:calc(12px + env(safe-area-inset-top))}
+  body[data-sub] :is(.dtabs,.atabs){top:-12px}
+
+  /* mêmes onglets partout */
+  main :is(.dtabs,.atabs){gap:2px;margin:0 0 var(--gap);padding:4px;border:1px solid var(--edge);border-radius:16px;background:var(--glass-hi)}
+  main :is(.dtabs,.atabs) button{height:38px;border:0;border-radius:12px;background:none;color:var(--ink-2);font:550 12.5px var(--font)}
+  main :is(.dtabs,.atabs) button[aria-selected=true]{background:color-mix(in srgb,var(--ac) 13%,transparent);color:var(--ac)}
+
+  /* mêmes champs, et jamais de filtres sur plusieurs lignes : on fait défiler de côté */
+  main .page :is(input,select),main .page .adv>summary,main .page .sync .btn{height:40px;border-radius:12px}
+  main .page>:has(input[type=search]),main .page input[type=search]{grid-column:1/-1;width:100%;max-width:none}
+  main :is(.ctl,.ctl .grp,.yrs,.yrs-q,.card-h .aside,.card-h .legend){flex-wrap:nowrap}
+  main :is(.ctl,.card-h .aside){display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+  main :is(.ctl>*,.ctl .grp>*,.yrs,.yrs-q,.yrs>*,.yrs-q>*,.card-h .legend>*){flex:none;white-space:nowrap}
+  main .ctl .grp{width:auto} main :is(.yrs-q){margin:0}
+  main .card-h .legend{overflow-x:auto;scrollbar-width:none}
+}
+@media(max-width:760px){
+  .vd-tabs{display:flex;align-items:center;gap:6px}
+  .vd-tabs>.seg{flex:none;flex-wrap:nowrap} .vd-tabs #mode button{padding:0 10px;white-space:nowrap}
+  .vd-tabs #tctl{display:flex;flex:1;flex-wrap:nowrap;justify-content:flex-end;gap:6px;width:auto;min-width:0}
+  .vd-tabs #tctl select{flex:1 1 0;min-width:0;max-width:120px;height:40px;padding-left:10px;padding-right:24px;background-position:right 8px center;border-radius:12px}
+}
+@media(max-width:760px){
+  /* « Par temps » : trois réglages sur la ligne, la distance garde la place de son libellé */
+  .vd-tabs:has(#td) #mode button{padding:0 7px;font-size:12px}
+  .vd-tabs #tctl #tstep{max-width:80px} .vd-tabs #tctl #td{flex-grow:1.7}
 }

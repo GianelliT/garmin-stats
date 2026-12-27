@@ -73,6 +73,12 @@ export async function render(el) {
         <div class="scroll vd-scroll" id="tb"></div></section>
     </div>`;
   const $ = s => el.querySelector(s);
+  const phone = matchMedia("(max-width:760px)").matches;
+  if (phone) $(".vd-tabs").append($("#tctl"));
+  // réglage du pas : boutons sur grand écran, menu compact sur téléphone
+  const stepCtl = (id, items, cur) => phone
+    ? `<select id="${id}" aria-label="Pas">${items.map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${l}</option>`).join("")}</select>`
+    : `<div class="seg" id="${id}">${items.map(([v, l]) => `<button data-v="${v}" class="${v === cur ? "on" : ""}">${l}</button>`).join("")}</div>`;
   const input = { dist: $("#in-dist"), time: $("#in-time"), pace: $("#in-pace") };
   const dsel = $("#in-dsel");
 
@@ -108,7 +114,7 @@ export async function render(el) {
     let head, rows, hl = -1;
 
     if (mode === "pace") {
-      $("#tctl").innerHTML = `<div class="seg" id="step">${[1, 5, 10, 15, 30].map(s => `<button data-v="${s}" class="${state.step === s ? "on" : ""}">${s} s</button>`).join("")}</div>`;
+      $("#tctl").innerHTML = stepCtl("step", [1, 5, 10, 15, 30].map(s => [s, `${s} s`]), state.step);
       $("#tsub").textContent = "Temps de passage pour une allure constante, de 3:00 à 8:00 /km";
       const list = []; for (let s = 180; s <= 480; s += state.step) list.push(s);
       head = `<th>Allure /km</th><th>km/h</th><th>/mile</th>${PACE_COLS.map(([l]) => `<th>${l}</th>`).join("")}`;
@@ -116,7 +122,7 @@ export async function render(el) {
       if (ok(p) && p >= 180 - state.step && p <= 480 + state.step) hl = nearest(list, p, x => x);
     } else {
       const dm = state.tdist, d = DIST.find(x => x[1] === dm);
-      $("#tctl").innerHTML = `<div class="seg" id="tstep">${[[0, "Auto"], [1, "1 s"], [5, "5 s"], [10, "10 s"], [30, "30 s"], [60, "1 min"]].map(([s, l]) => `<button data-v="${s}" class="${state.tstep === s ? "on" : ""}">${l}</button>`).join("")}</div>
+      $("#tctl").innerHTML = `${stepCtl("tstep", [[0, "Auto"], [1, "1 s"], [5, "5 s"], [10, "10 s"], [30, "30 s"], [60, "1 min"]], state.tstep)}
         <select id="td" aria-label="Distance">${DIST.map(([l, m]) => `<option value="${m}" ${m === dm ? "selected" : ""}>${l}</option>`).join("")}</select>`;
       $("#tsub").textContent = `Allure nécessaire pour chaque temps sur ${d[0]}`;
       const step = state.tstep || (dm <= 1700 ? 5 : dm <= 3000 ? 10 : dm <= 5000 ? 30 : dm <= 10000 ? 60 : dm <= 21100 ? 120 : 300);
@@ -177,7 +183,10 @@ export async function render(el) {
     if (b.parentElement.id === "step") state.step = +b.dataset.v; else state.tstep = +b.dataset.v;
     drawTable();
   };
-  $("#tctl").onchange = e => { if (e.target.id === "td") { state.tdist = +e.target.value; drawTable(); } };
+  $("#tctl").onchange = e => {
+    const key = { td: "tdist", step: "step", tstep: "tstep" }[e.target.id];
+    if (key) { state[key] = +e.target.value; drawTable(); }
+  };
 
   // prédictions de la montre : une ligne par distance, qu'on peut reprendre dans le convertisseur
   function drawPredictions(race) {

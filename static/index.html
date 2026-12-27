@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Tableau de bord personnel pour analyser les activités, les performances et la progression sportive Garmin.">
+<meta name="theme-color" content="#eef1f6">
+<meta name="theme-color" content="#eef1f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1220" media="(prefers-color-scheme: dark)">
 <title>Garmin Stats</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
@@ -17,24 +19,27 @@
 <meta name="format-detection" content="telephone=no">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="/static/css/app.css">
 <link rel="stylesheet" href="/static/css/mobile.css">
 <link rel="stylesheet" href="/static/css/glass.css">
+<link rel="stylesheet" href="/static/css/theme.css">
 </head>
 <body>
+<a class="skip-link" href="#app">Aller au contenu</a>
 <header class="top">
   <a class="brand" href="#/dashboard"><span class="logo"><img src="/static/icons/logo.svg" alt=""></span>Garmin</a>
   <nav id="nav" aria-label="Navigation"></nav>
   <div id="sports" class="chips" role="group" aria-label="Sport"></div>
   <label id="sportsel" class="sportsel"><i></i><select aria-label="Sport"></select></label>
 </header>
-<main id="app"></main>
+<main id="app" tabindex="-1" aria-live="polite" aria-busy="false"></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script type="module" src="/static/js/main.js"></script>
 <script type="module" src="/static/js/mobile.js"></script>
 <script type="module" src="/static/js/pwa.js"></script>
+<script type="module" src="/static/js/gestures.js"></script>
 </body>
 </html>

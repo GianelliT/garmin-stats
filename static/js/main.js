@@ -57,13 +57,19 @@ async function route() {
   if (shown) positions.set(shown, app.scrollTop || scrollY);
   const back = shown !== hash ? positions.get(hash) : 0;
   shown = hash;
+  app.setAttribute("aria-busy", "true");
   const my = ++navId;
   current?.destroy?.();
   current = r?.page;
   if (!/^#\/(activity|compare)\//.test(hash)) browse.clear();   // hors d'une séance, on oublie la liste parcourue
   document.getElementById("nav").innerHTML = TABS.map(([id, label, icon]) =>
     `<a href="#/${id}" class="${r?.tab === id ? "on" : ""}" aria-label="${label}" title="${label}">${icon}${label}</a>`).join("");
-  if (!r) { app.innerHTML = '<p class="msg">Page introuvable</p>'; return; }
+  // téléphone : sur les pages principales, le titre prend la place de la marque (une rangée de gagnée)
+  const root = /^#\/(dashboard|activities|series|allures|heatmap)$/.test(hash) && TABS.find(t => t[0] === r?.tab);
+  document.body.toggleAttribute("data-root", !!root);
+  document.body.toggleAttribute("data-sub", /^#\/(stat|serie)\//.test(hash));
+  document.querySelector(".brand").lastChild.textContent = root ? root[1] : "Garmin";
+  if (!r) { app.innerHTML = '<p class="msg">Page introuvable</p>'; app.setAttribute("aria-busy", "false"); return; }
   // chaque navigation dessine dans son propre conteneur : un chargement en retard écrit dans un conteneur déjà retiré
   const view = document.createElement("div");
   view.innerHTML = '<p class="msg">Chargement…</p>';
@@ -72,11 +78,13 @@ async function route() {
   try {
     await r.page.render(view, ...hash.match(r.re).slice(1));
     if (my !== navId) return;
+    app.setAttribute("aria-busy", "false");
     if (back && r.tab === "activities") { app.scrollTop = back; if (!app.scrollTop) scrollTo(0, back); }
   } catch (e) {
     if (my !== navId) return;
     console.error(e);
-    view.innerHTML = `<p class="msg err">${esc(e.message)}</p>`;
+    view.innerHTML = `<p class="msg err" role="alert">${esc(e.message)}</p>`;
+    app.setAttribute("aria-busy", "false");
   }
 }
 
@@ -86,3 +94,17 @@ addEventListener("sportchange", route);
 addEventListener("datachange", () => { sportChips(); route(); });   // après une synchronisation
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { setup(); route(); });
 sportChips().then(route, route);
+
+
+// Raccourci clavier : "/" ouvre le premier champ de recherche disponible.
+// Il ne détourne pas les frappes dans les champs, éditeurs ou dialogues.
+addEventListener("keydown", event => {
+  if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+  const target = event.target;
+  if (target instanceof HTMLElement && (target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(target.tagName))) return;
+  const search = document.querySelector('#app input[name="q"], #app input[placeholder*="echercher"], #app input[type="search"]');
+  if (!search) return;
+  event.preventDefault();
+  search.focus();
+  search.select?.();
+});

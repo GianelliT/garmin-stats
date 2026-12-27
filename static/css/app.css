@@ -1069,3 +1069,22 @@ button.rec:last-child{border-bottom:0}
 .cmp-key{flex-wrap:wrap;max-width:calc(100% - 24px)}
 .cmp-laps tbody th{position:sticky;left:0;background:var(--surface)}
 .cmp-list li{flex-shrink:0}
+
+
+/* ── Finition interface : lisibilité, focus et retours système ── */
+.skip-link{position:fixed;z-index:1000;top:8px;left:8px;transform:translateY(-160%);
+  padding:10px 14px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:650}
+.skip-link:focus{transform:translateY(0);outline:3px solid var(--ac);outline-offset:3px}
+.network-status{position:sticky;top:0;z-index:999;padding:9px 16px;text-align:center;
+  color:#fff;background:#9a5410;font-weight:600;font-size:12px}
+.install-app{margin-left:auto;flex:none}
+button:disabled,.btn:disabled{opacity:.55;cursor:not-allowed}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:3px solid color-mix(in srgb,var(--ac) 72%,transparent);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;
+    animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+@media(max-width:760px){
+  .install-app{display:none}
+  .network-status{font-size:11px;padding:8px 12px}
+}

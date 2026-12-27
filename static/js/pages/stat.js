@@ -43,6 +43,8 @@ export async function render(el, id) {
     <div class="stat-page">${spec.page ? '<div id="pg"></div>' : `${controls.length ? `<div class="ctl" id="ctl">${controlsHtml(controls, opts, acts)}</div>` : ""}
       <section class="card" id="card"><header class="card-h"><div><p class="sub" id="csub"></p></div><div class="aside" id="aside"></div></header><div class="body" id="body"></div></section><div id="extra"></div>`}</div>`;
 
+  // téléphone : les options d'affichage vont sur la carte du graphique, il ne reste qu'une ligne de filtres
+  if (!spec.page && controls.length && matchMedia("(max-width:760px)").matches) el.querySelector("#card").prepend(el.querySelector("#ctl"));
   if (spec.page) { await spec.page(el.querySelector("#pg"), { acts, fam }); return; }
   const [ctx, card, body, extra, csub, aside] = ["#ctx", "#card", "#body", "#extra", "#csub", "#aside"].map(s => el.querySelector(s));
   let read = null;

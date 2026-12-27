@@ -1,19 +1,19 @@
 /* Service worker — permet l'ouverture hors ligne de l'application (coque, scripts, styles, polices, bibliothèques).
    Les données (/api/…) ne sont JAMAIS mises en cache : elles viennent toujours du serveur.
    Servi à la racine par Flask (/sw.js) pour contrôler toute l'application. */
-const VERSION = "v2.0.3";                       // changer cette valeur force le rafraîchissement du cache chez tout le monde
+const VERSION = "v3.0.0";                       // changer cette valeur force le rafraîchissement du cache chez tout le monde
 const CACHE = `garmin-${VERSION}`;
 const SHELL = [
   "/", "/manifest.webmanifest",
-  "/static/css/app.css", "/static/css/mobile.css", "/static/css/glass.css",
-  ...["api", "charts", "filters", "format", "main", "map", "mobile", "sync", "wheel"].map(n => `/static/js/${n}.js`),
+  "/static/css/app.css", "/static/css/mobile.css", "/static/css/glass.css", "/static/css/theme.css",
+  ...["api", "charts", "gestures", "filters", "format", "main", "map", "mobile", "sync", "wheel"].map(n => `/static/js/${n}.js`),
   ...["reps", "activities", "compare", "dashboard", "detail", "forme", "heatmap", "series", "stat", "allures", "widgets"].map(n => `/static/js/pages/${n}.js`),
   "/static/icons/logo.svg", "/static/icons/apple-touch-icon.png", "/static/icons/icon-192.png",
   // bibliothèques externes (mêmes URL que dans index.html) : préchargées pour que la carte et les graphiques marchent aussi hors ligne
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js",
-  "https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap",
+  "https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap",
 ];
 const LIBS = ["cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"];   // bibliothèques et polices : mises en cache à la première utilisation
 

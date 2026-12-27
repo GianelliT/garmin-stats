@@ -24,7 +24,7 @@ function build() {
   if (app.querySelector(".dtabs")) return;
   const secs = app.querySelector("#secs");
   if (secs) {
-    const summary = app.querySelector("#kpis").closest(".card");
+    const summary = app.querySelector("#kpis").closest(".summary");
     tabs("dash", DASH.map(t => t[0]), [summary, ...secs.children],
       c => c === summary ? 0 : Math.max(0, DASH.findIndex(t => t[1].includes(c.dataset.id))));
   } else if (app.querySelector("#cats")) {

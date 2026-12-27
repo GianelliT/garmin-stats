@@ -1,0 +1,109 @@
+/* Thème 2026 : chargé en dernier, il remplace l'habillage « verre ». Supprimer le <link> pour revenir en arrière. */
+:root{
+  --bg:#eef1f6;--surface:#fff;--ink:#0d1830;--ink-2:#45516a;--ink-3:#69758d;
+  --line:#e1e6ef;--line-2:#cdd5e3;--soft:#f0f3f9;--ac:#2148e8;--ac-soft:#e6ebfd;--on-ac:#fff;
+  --font:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --num:"Barlow Semi Condensed","Barlow",system-ui,sans-serif;
+  --radius:14px;--r-sm:10px;--shadow:none;--shadow-h:0 6px 20px rgba(13,24,48,.08);
+  --glass:var(--surface);--glass-hi:var(--surface);--edge:var(--line);--lens:none;--float:var(--shadow-h);
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0c1220;--surface:#141c2e;--ink:#edf1fa;--ink-2:#b3bdd3;--ink-3:#8591ab;
+  --line:#232d45;--line-2:#334060;--soft:#1b253b;--ac:#7f9bff;--ac-soft:#1f2c55;--on-ac:#0c1220;
+}}
+body{font-size:14px}
+
+/* chiffres et titres */
+h1,.big,.kpi dd,.stats dd,.mini dd,.m3 dd,.rec b,.rank .km,.wkb .v,.vd-in input,.vd-in select,.wh-it,.title-input{font-family:var(--num);letter-spacing:0}
+h1{font-weight:700;letter-spacing:-.01em}
+.card-h h3{font-size:15px;font-weight:600}
+.kpi dd,.stats dd{font-weight:600;font-size:26px}
+
+/* surfaces opaques */
+.card,.act{background:var(--surface);border:1px solid var(--line);box-shadow:none}
+.act:hover,.card.link:hover{box-shadow:var(--shadow-h)}
+
+/* en-tête et navigation */
+.top::before{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 1px 0 var(--line)}
+.logo,.btn.pri{background:var(--ac);box-shadow:none}
+.top nav a,.btn,.seg,.seg button,.chips,.chips button,.fbar input,.fbar select,.page select,.sportsel select,.adv>summary{border-radius:var(--r-sm)}
+.top nav a.on{background:var(--ac-soft);color:var(--ac);box-shadow:none}
+.chips,.seg{background:var(--soft);box-shadow:none}
+.seg button.on,.chips button.on{background:var(--surface);box-shadow:0 0 0 1px var(--line-2)}
+
+/* couleurs : les valeurs sont toutes neutres ; l'accent sert aux repères et aux graphiques,
+   les autres teintes gardent leur sens (sport, catégorie, hausse ou baisse) */
+.kpi dd,.stats dd,.stats>div:first-child dd,.m3 dd,.m3 div:first-child dd{color:var(--ink)}
+.card[data-id] .card-h h3::before{content:"";display:inline-block;width:3px;height:13px;margin-right:8px;border-radius:2px;background:var(--ac);vertical-align:-2px}
+#w-week .wkb .bar{background:var(--ac)}
+#w-week .wkb.zero .bar{background:var(--soft)} #w-week .wkb.future .bar{background:none}
+#w-week .big{font-size:48px}
+
+/* dernière sortie : bandeau compact, tracé à gauche */
+@media(min-width:761px){
+  #last .act{display:grid;grid-template-columns:300px minmax(0,1fr)}
+  #last .thumb{aspect-ratio:320/170;height:auto}
+  #last .act-b{justify-content:center;padding:16px 24px;gap:14px}
+  #last .m3{max-width:520px}
+}
+
+.act-t h3{font-size:15px}
+.thumb polyline{stroke-width:3}
+
+@media(min-width:761px){
+  .top{padding-left:max(var(--gut),env(safe-area-inset-left));padding-right:max(var(--gut),env(safe-area-inset-right))}
+}
+
+/* ───────── Téléphone : dense ───────── */
+@media(max-width:760px){
+  :root{--radius:12px;--r-sm:9px;--pad:10px;--gut:8px;--gap:8px}
+  body{font-size:13px}
+  .top{padding:0}
+  main{padding-left:max(var(--gut),env(safe-area-inset-left));padding-right:max(var(--gut),env(safe-area-inset-right));
+    padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  h1,body[data-root] .top .brand{font-size:22px}
+  .page{margin-bottom:8px;gap:6px 8px}
+  .page>div:first-child:not(.head) h1{min-height:34px}
+  .page .sub{font-size:11.5px}
+  .card{border-radius:var(--radius)}
+  .card-h{margin-bottom:8px} .card-h h3{font-size:14px}
+  .sportsel{top:calc(8px + env(safe-area-inset-top));right:var(--gut)}
+
+  /* barre d'onglets pleine largeur, pastille derrière l'icône active */
+  .top nav{left:0;right:0;bottom:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;background:var(--surface);
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+    padding:2px max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left))}
+  .top nav a,.top nav a:not(.on){font-size:10.5px;gap:0;min-height:48px;padding:3px 0;border-radius:8px}
+  .top nav a.on{background:none;box-shadow:none;color:var(--ac)}
+  .top nav svg{width:44px;height:24px;padding:3px 13px;border-radius:12px}
+  .top nav a.on svg{background:var(--ac-soft)}
+
+  /* rubriques : soulignées */
+  main :is(.dtabs,.atabs){padding:0 var(--gut);margin:0 calc(-1*var(--gut)) var(--gap);border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--bg)}
+  main :is(.dtabs,.atabs) button{height:38px;border-radius:0;font-size:13px;font-weight:600;border-bottom:2px solid transparent}
+  main :is(.dtabs,.atabs) button[aria-selected=true]{background:none;color:var(--ink);border-bottom-color:var(--ac)}
+
+  /* chiffres et listes compacts (champs à 16 px : en dessous, iPhone zoome) */
+  .kpi,.stats>div{padding:6px 8px;gap:1px}
+  .kpi dd,.stats dd{font-size:18px}
+  .kpi dt,.stats dt{font-size:11px} .kpi .d{font-size:10px}
+  #w-week .big,.big,.fit .big{font-size:34px}
+  .wkbars{height:72px}
+  .act{grid-template-columns:96px minmax(0,1fr);height:86px}
+  .act-b{padding:6px 8px;gap:3px}
+  .act-t h3{font-size:13.5px} .act-t p{font-size:11.5px}
+  .m3 dd{font-size:14px} .m3 div:first-child dd{font-size:16px} .m3 dt{font-size:10px}
+  #last .act{height:max-content} #last .thumb{height:112px}
+  #last .act-b{padding:8px 10px;gap:5px}
+  #last .m3 dd,#last .m3 div:first-child dd{font-size:16px}
+  .sportsel select,.adv>summary,main .page :is(input,select),main .page .adv>summary{height:38px}
+  .sync .btn{width:38px;height:38px}
+  .toast{bottom:calc(60px + env(safe-area-inset-bottom))}
+}
+@media(max-width:380px){
+  .kpi dd,.stats dd{font-size:16px}
+  .act{grid-template-columns:84px minmax(0,1fr)}
+}
+
+/* pas de message de synchro ni de log sur les pages : seule l'icône tourne pendant la synchro */
+#sync .sync-msg{display:none!important}

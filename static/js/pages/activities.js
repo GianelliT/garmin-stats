@@ -3,7 +3,8 @@ import { browse, filterBar, matches, store } from "../filters.js";
 import { catPills, serieHref, dateShort, esc, familyColor, familyLabel, fr, mmss, monthLong, paceLabel, paceMs, paceParts, speedParts, typeLabel } from "../format.js";
 
 const PAGE_SIZE = 48;
-const TILE = 256, W = 320, H = 170, PAD = 14;   // taille logique de la vignette (px)
+const TILE = 256, W = 320, H = 170, PAD = 14;
+const MX = 40, MY = 110;   // marge couverte par les tuiles : la case affichée peut être plus haute (liste) ou plus large que W × H   // taille logique de la vignette (px)
 
 let io, cartoKey = "";
 const DARK = matchMedia("(prefers-color-scheme: dark)");
@@ -21,7 +22,7 @@ const project = (lat, lon, z) => {
 };
 
 /** Choisit le zoom (fractionnaire, pour remplir au mieux la vignette) qui fait tenir le tracé ; renvoie les points du tracé et les tuiles à afficher. */
-export function mapView(poly) {
+export function mapView(poly, mx = MX) {
   const lats = poly.map(p => p[0]), lons = poly.map(p => p[1]);
   const [la0, la1, lo0, lo1] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
   // l'étendue du tracé double à chaque niveau de zoom : on part du zoom 0 et on en déduit le zoom exact
@@ -34,34 +35,47 @@ export function mapView(poly) {
   const ox = (a0 + a1) / 2 - W / 2, oy = (b0 + b1) / 2 - H / 2;
   const pts = poly.map(([la, lo]) => { const [x, y] = project(la, lo, zf); return `${(x - ox).toFixed(1)},${(y - oy).toFixed(1)}`; }).join(" ");
   const tiles = [];
-  for (let tx = Math.floor(ox / size); tx <= Math.floor((ox + W) / size); tx++)
-    for (let ty = Math.floor(oy / size); ty <= Math.floor((oy + H) / size); ty++)
+  for (let tx = Math.floor((ox - mx) / size); tx <= Math.floor((ox + W + mx) / size); tx++)
+    for (let ty = Math.floor((oy - MY) / size); ty <= Math.floor((oy + H + MY) / size); ty++)
       if (ty >= 0 && ty < n) tiles.push([zt, ((tx % n) + n) % n, ty, +(tx * size - ox).toFixed(1), +(ty * size - oy).toFixed(1), +size.toFixed(2)]);
   return { pts, tiles };
 }
 
-function preview(poly) {
+function preview(poly, mx) {
   if (!poly?.length) return '<div class="noimg">Pas de tracé GPS</div>';
-  const { pts, tiles } = mapView(poly), vb = `viewBox="0 0 ${W} ${H}"`;
+  const { pts, tiles } = mapView(poly, mx), vb = `viewBox="0 0 ${W} ${H}"`;
   return `<div class="tl" data-tiles='${JSON.stringify(tiles)}' style="position:absolute;inset:0"><svg class="tiles${cartoKey ? "" : " mono"}" ${vb}></svg>
     <svg ${vb}><polyline class="case" points="${pts}"/><polyline points="${pts}"/></svg></div>`;
 }
+
+/** Grande carte « Dernière sortie » de l'Aperçu : la même carte que dans la liste, tracé en grand. */
+export async function heroCard(box, a) {
+  const [tracks, cfg] = await Promise.all([api.tracks(), api.config()]);
+  cartoKey = cfg.carto_key || "";
+  box.innerHTML = card(a, tracks.find(t => t.id === a.id)?.poly, false, 320);   // bandeau très large : plus de tuiles sur les côtés
+  const t = box.querySelector(".tl");
+  if (t) fill(t);
+}
+
+const fill = el => {
+  el.querySelector(".tiles").innerHTML = JSON.parse(el.dataset.tiles).map(([z, x, y, px, py, size]) =>
+    `<image href="${tileUrl(z, x, y)}" x="${px}" y="${py}" width="${size + .5}" height="${size + .5}"/>`).join("");
+};
 
 /** Les tuiles ne sont chargées que lorsque la vignette approche de l'écran. */
 function loadTiles(entries) {
   for (const e of entries) {
     if (!e.isIntersecting) continue;
     io.unobserve(e.target);
-    e.target.querySelector(".tiles").innerHTML = JSON.parse(e.target.dataset.tiles).map(([z, x, y, px, py, size]) =>
-      `<image href="${tileUrl(z, x, y)}" x="${px}" y="${py}" width="${size + .5}" height="${size + .5}"/>`).join("");
+    fill(e.target);
   }
 }
 
 const tagChips = a => a.category ? `<div class="ctags">${catPills(a.category, a.subtags)}</div>` : "";
 
-const card = (a, poly, showTag) => {
+const card = (a, poly, showTag, mx) => {
   const [pv, pu] = paceParts(a), where = [typeLabel(a.type), a.city || a.region].filter(Boolean).join(" · ");
-  return `<a class="act" href="#/activity/${a.id}" style="--route:${familyColor(a.family)}"><div class="thumb">${preview(poly)}
+  return `<a class="act" href="#/activity/${a.id}" style="--route:${familyColor(a.family)}"><div class="thumb">${preview(poly, mx)}
     ${showTag ? `<span class="tag"><i></i>${familyLabel(a.family)}</span>` : ""}</div>
   <div class="act-b"><div class="act-t"><h3>${esc(a.name || typeLabel(a.type))}</h3><p>${dateShort(a.date)} · ${a.start_local.slice(11, 16)} · ${esc(where)}</p></div>
     <dl class="m3"><div><dt>Distance</dt><dd>${fr((a.distance_m || 0) / 1000, 2)}<small>km</small></dd></div>
